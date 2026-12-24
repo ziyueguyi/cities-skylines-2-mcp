@@ -1,6 +1,6 @@
 # CS2MCP — Cities: Skylines II 的 MCP 服务器
 
-[English](README.md) | **简体中文**
+[English](README.EN.md) | **简体中文** · [1.7 中文操作手册](docs/1.7-SETUP-CHS.md)
 
 让 Claude 等 MCP 客户端**完全操作**正在运行的《城市：天际线 2》：读取城市数据、控制相机与截图、建设道路建筑、划区、管理财政政策、控制模拟时间。
 
@@ -52,6 +52,7 @@ Mod 会部署到 `%USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines 
 2. 环境变量 **`CS2_PATH`**
 3. 环境变量 `CSII_INSTALLATIONPATH`（官方 Modding 工具链设置）
 4. 常见 Steam 库位置自动探测（`C:\Program Files (x86)\Steam`、各盘符 `Steam` / `SteamLibrary`）
+5. `D:\Game\014-Cities Skylines II`
 
 找不到游戏时构建会报出明确错误。设置环境变量示例：
 
@@ -206,7 +207,7 @@ claude mcp add cs2 -- node <仓库路径>\mcp-server\dist\index.js
 | `cs2_list_fence_prefabs` / `cs2_list_fences` | 列出可放置的围栏预置（`FencePrefab` / `NetFencePrefab`）与已放置的围栏段 |
 | `cs2_build_fence` | 沿道路（`road`、`side`、`gap`、`t1`、`t2`）或两点之间（`x1,z1,x2,z2`）建围栏，走游戏原生网络建造管线 |
 | `cs2_list_activity_props` | 列出带活动点的道具预置及其活动类型（`ActivityType`） |
-| `cs2_place_activity_prop` | 放置带活动点的道具（如长椅），走游戏原生对象放置管线 |
+| `cs2_place_activity_prop` | 放置 `placeable=true` 的活动点道具（长椅类为 `placeable=false`，随公园建筑生成），走游戏原生对象放置管线 |
 | `cs2_activity_locations` / `cs2_activity_diverts` | 查看生成的活动点实体与当前正在顺路停留的市民统计 |
 | `cs2_leisure_overview` / `cs2_leisure_districts` / `cs2_leisure_types` | 读取重做后的休闲系统：分类型体验分解、幸福度贡献来源、休闲区访客/评分/经济与休闲类型等级 |
 
