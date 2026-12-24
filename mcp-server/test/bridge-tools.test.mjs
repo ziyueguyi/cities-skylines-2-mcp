@@ -154,3 +154,60 @@ test("1.7 fence, activity divert and leisure tools forward routes and parameters
     assert.equal(requests.at(-1).method, "GET");
   }
 });
+
+test("advanced diagnostic and planning tools route and encode correctly", async (t) => {
+  const { client, requests } = await openBridge(t);
+  const call = async (name, args) => {
+    const result = await client.callTool({ name, arguments: args });
+    assert.ok(!result.isError, JSON.stringify(result));
+    return requests.at(-1);
+  };
+  const tools = await client.listTools();
+  for (const name of [
+    "cs2_fence_diagnostics", "cs2_power_link", "cs2_service_coverage", "cs2_safety",
+    "cs2_milestones", "cs2_finance_detail", "cs2_tourism", "cs2_tiles_plan",
+    "cs2_site_recommend", "cs2_transit_audit", "cs2_city_snapshot",
+    "cs2_utility_plan", "cs2_terrain_edit",
+  ]) {
+    assert.ok(tools.tools.some((tool) => tool.name === name), `Missing tool: ${name}`);
+  }
+  let request = await call("cs2_fence_diagnostics", { road: "12:3" });
+  assert.equal(request.method, "POST");
+  assert.equal(request.url.pathname, "/build/fence/diagnose");
+  assert.equal(request.url.searchParams.get("road"), "12:3");
+
+  request = await call("cs2_power_link", { x1: -896, z1: -23, x2: -837, z2: -38 });
+  assert.equal(request.method, "POST");
+  assert.equal(request.url.pathname, "/build/power/link");
+  assert.equal(request.url.searchParams.get("x2"), "-837");
+
+  request = await call("cs2_site_recommend", { kind: "residential", x: -400, z: -200, radius: 900, top: 5 });
+  assert.equal(request.method, "GET");
+  assert.equal(request.url.pathname, "/city/site-recommend");
+  assert.equal(request.url.searchParams.get("kind"), "residential");
+  assert.equal(request.url.searchParams.get("radius"), "900");
+
+  request = await call("cs2_terrain_edit", { x: 100, z: -200, radius: 40, type: "Level", strength: 0.3, dryRun: true });
+  assert.equal(request.method, "POST");
+  assert.equal(request.url.pathname, "/build/terrain/edit");
+  assert.equal(request.url.searchParams.get("type"), "Level");
+  assert.equal(request.url.searchParams.get("dryRun"), "true");
+
+  request = await call("cs2_utility_plan", { dryRun: true });
+  assert.equal(request.method, "POST");
+  assert.equal(request.url.pathname, "/build/utility/plan");
+
+  for (const [name, path] of [
+    ["cs2_service_coverage", "/city/service-coverage"],
+    ["cs2_safety", "/city/safety"],
+    ["cs2_milestones", "/city/milestones"],
+    ["cs2_finance_detail", "/city/finance/detail"],
+    ["cs2_tourism", "/city/tourism"],
+    ["cs2_tiles_plan", "/city/tiles/plan"],
+    ["cs2_transit_audit", "/city/transit/audit"],
+    ["cs2_city_snapshot", "/city/snapshot"],
+  ]) {
+    assert.equal((await call(name, {})).url.pathname, path);
+    assert.equal(requests.at(-1).method, "GET");
+  }
+});

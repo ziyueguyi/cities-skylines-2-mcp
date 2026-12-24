@@ -252,6 +252,33 @@ namespace CS2MCP
                     return ListLeisureDistricts(request);
                 case "/city/leisure/types":
                     return GetLeisureTypes(request);
+                // Advanced diagnostics, planning and 1.7 fixes
+                case "/build/fence/diagnose":
+                    return DiagnoseFence(request);
+                case "/build/power/link":
+                    return LinkPowerLine(request);
+                case "/city/service-coverage":
+                    return GetServiceCoverage(request);
+                case "/city/safety":
+                    return GetSafety(request);
+                case "/city/milestones":
+                    return GetMilestones(request);
+                case "/city/finance/detail":
+                    return GetFinanceDetail(request);
+                case "/city/tourism":
+                    return GetTourism(request);
+                case "/city/tiles/plan":
+                    return GetTilesPlan(request);
+                case "/city/site-recommend":
+                    return RecommendSite(request);
+                case "/city/transit/audit":
+                    return AuditTransit(request);
+                case "/city/snapshot":
+                    return GetCitySnapshot(request);
+                case "/build/utility/plan":
+                    return PlanUtilities(request);
+                case "/build/terrain/edit":
+                    return EditTerrain(request);
                 default:
                     return BridgeResponse.Error(404,
                         $"unknown endpoint: {request.Path}; available: /ping /state /city/overview /city/demand " +

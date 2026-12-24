@@ -26,10 +26,6 @@ namespace CS2MCP
     /// </summary>
     public sealed partial class RequestHandlers
     {
-        private EntityQuery m_FencePrefabQuery;
-        private bool m_FencePrefabQueryCreated;
-        private EntityQuery m_NetFencePrefabQuery;
-        private bool m_NetFencePrefabQueryCreated;
         private EntityQuery m_PlacedFenceQuery;
         private bool m_PlacedFenceQueryCreated;
         private EntityQuery m_ActivityPropPrefabQuery;
@@ -66,12 +62,6 @@ namespace CS2MCP
             }
             return cached;
         }
-
-        private EntityQuery FencePrefabQuery => GetOrCreateQuery(ref m_FencePrefabQuery, ref m_FencePrefabQueryCreated,
-            ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<FenceData>());
-
-        private EntityQuery NetFencePrefabQuery => GetOrCreateQuery(ref m_NetFencePrefabQuery, ref m_NetFencePrefabQueryCreated,
-            ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<NetFenceData>());
 
         private EntityQuery PlacedFenceQuery => GetOrCreateQuery(ref m_PlacedFenceQuery, ref m_PlacedFenceQueryCreated, new EntityQueryDesc
         {
@@ -133,6 +123,11 @@ namespace CS2MCP
         // Fences
         // ---------------------------------------------------------------------
 
+        private static bool IsFencePrefab(PrefabBase prefab)
+        {
+            return prefab is FencePrefab || prefab is NetFencePrefab;
+        }
+
         private static bool IsFencePrefab(EntityManager em, Entity entity)
         {
             return em.HasComponent<FenceData>(entity) || em.HasComponent<NetFenceData>(entity);
@@ -150,34 +145,32 @@ namespace CS2MCP
             var results = new List<object>();
             int total = 0;
 
-            foreach (EntityQuery query in new[] { FencePrefabQuery, NetFencePrefabQuery })
+            using (NativeArray<Entity> entities = NetPrefabQuery.ToEntityArray(Allocator.Temp))
             {
-                using (NativeArray<Entity> entities = query.ToEntityArray(Allocator.Temp))
+                foreach (Entity entity in entities)
                 {
-                    foreach (Entity entity in entities)
-                    {
-                        PrefabBase prefab = prefabSystem.GetPrefab<PrefabBase>(entity);
-                        if (prefab == null || (!string.IsNullOrEmpty(search)
+                    PrefabBase prefab = prefabSystem.GetPrefab<PrefabBase>(entity);
+                    if (prefab == null || !IsFencePrefab(prefab)
+                        || (!string.IsNullOrEmpty(search)
                             && prefab.name.IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0))
-                        {
-                            continue;
-                        }
-                        total++;
-                        if (results.Count >= limit)
-                        {
-                            continue;
-                        }
-                        float? width = EntityManager.HasComponent<NetGeometryData>(entity)
-                            ? EntityManager.GetComponentData<NetGeometryData>(entity).m_DefaultWidth
-                            : (float?)null;
-                        results.Add(new
-                        {
-                            name = prefab.name,
-                            type = EntityManager.HasComponent<NetFenceData>(entity) ? "NetFencePrefab" : "FencePrefab",
-                            locked = IsLocked(entity),
-                            width,
-                        });
+                    {
+                        continue;
                     }
+                    total++;
+                    if (results.Count >= limit)
+                    {
+                        continue;
+                    }
+                    float? width = EntityManager.HasComponent<NetGeometryData>(entity)
+                        ? EntityManager.GetComponentData<NetGeometryData>(entity).m_DefaultWidth
+                        : (float?)null;
+                    results.Add(new
+                    {
+                        name = prefab.name,
+                        type = prefab.GetType().Name,
+                        locked = IsLocked(entity),
+                        width,
+                    });
                 }
             }
 
@@ -209,7 +202,8 @@ namespace CS2MCP
                 foreach (Entity entity in entities)
                 {
                     Entity prefabEntity = EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab;
-                    if (!IsFencePrefab(EntityManager, prefabEntity))
+                    PrefabBase placedPrefab = prefabSystem.GetPrefab<PrefabBase>(prefabEntity);
+                    if (placedPrefab == null || !IsFencePrefab(placedPrefab))
                     {
                         continue;
                     }
@@ -398,32 +392,29 @@ namespace CS2MCP
         private bool TryFindFirstFencePrefab(string name, out Entity prefabEntity, out PrefabBase prefab)
         {
             PrefabSystem prefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
-            foreach (EntityQuery query in new[] { FencePrefabQuery, NetFencePrefabQuery })
+            using (NativeArray<Entity> entities = NetPrefabQuery.ToEntityArray(Allocator.Temp))
             {
-                using (NativeArray<Entity> entities = query.ToEntityArray(Allocator.Temp))
+                foreach (Entity entity in entities)
                 {
-                    foreach (Entity entity in entities)
+                    PrefabBase candidate = prefabSystem.GetPrefab<PrefabBase>(entity);
+                    if (candidate == null || !IsFencePrefab(candidate))
                     {
-                        PrefabBase candidate = prefabSystem.GetPrefab<PrefabBase>(entity);
-                        if (candidate == null)
-                        {
-                            continue;
-                        }
-                        if (name != null)
-                        {
-                            if (string.Equals(candidate.name, name, StringComparison.OrdinalIgnoreCase))
-                            {
-                                prefabEntity = entity;
-                                prefab = candidate;
-                                return true;
-                            }
-                        }
-                        else if (!IsLocked(entity))
+                        continue;
+                    }
+                    if (name != null)
+                    {
+                        if (string.Equals(candidate.name, name, StringComparison.OrdinalIgnoreCase))
                         {
                             prefabEntity = entity;
                             prefab = candidate;
                             return true;
                         }
+                    }
+                    else if (!IsLocked(entity))
+                    {
+                        prefabEntity = entity;
+                        prefab = candidate;
+                        return true;
                     }
                 }
             }

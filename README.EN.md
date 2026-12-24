@@ -94,7 +94,7 @@ claude mcp add cs2 -- node <repo-path>\mcp-server\dist\index.js
 
 Start the game, load a save, then ask Claude: "How are my city's finances?", "Zone a residential area by the river", "Build a road connecting the industrial area to the highway".
 
-## Tool Reference (94 tools)
+## Tool Reference (106 tools)
 
 **State & view**
 
@@ -214,6 +214,24 @@ Regression checks: `cd mcp-server && npm test`; from the repository root,
 | `cs2_place_activity_prop` | Place a `placeable=true` activity prop through the object placement pipeline (benches are `placeable=false` and come with park buildings) |
 | `cs2_activity_locations` / `cs2_activity_diverts` | Inspect generated activity points and citizens currently diverting to them (顺路停留) |
 | `cs2_leisure_overview` / `cs2_leisure_districts` / `cs2_leisure_types` | Read the reworked leisure system: per-type experience breakdown, contribution sources, district visitors/rating/economy and leisure type levels |
+
+## Advanced diagnostics and full-map planning tools (13)
+
+| Tool | Description |
+|---|---|
+| `cs2_fence_diagnostics` | Check slope and nearby buildings before placing a fence, with placement advice |
+| `cs2_power_link` | Try multiple snap/elevation candidates to connect a high-voltage line to a transformer |
+| `cs2_service_coverage` | Facility capacity, range and covered network nodes per service type |
+| `cs2_safety` | Crime rate/count, danger level, entities in danger, homelessness and wellbeing |
+| `cs2_milestones` | Achieved and next milestone, XP requirement, rewards, tile permits and loan limit |
+| `cs2_finance_detail` | Income/expense by source, taxable income, wealth distribution and service worker gaps |
+| `cs2_tourism` | Tourists, tourist income, lodging usage and optional attractiveness estimate |
+| `cs2_tiles_plan` | Rank unowned map tiles by buildable land, adjacency, resources and distance |
+| `cs2_site_recommend` | Score candidate sites by land value, pollution, noise, groundwater, slope and distance |
+| `cs2_transit_audit` | Line count, traffic flow/bottlenecks, transport usage and passenger/cargo volumes |
+| `cs2_city_snapshot` | One-call snapshot of all key diagnostics for handoff or before/after comparison |
+| `cs2_utility_plan` | List power/pipeline warnings and preview or apply a utility line |
+| `cs2_terrain_edit` | Native terrain brush (Shift/Level/Soften/Slope) with `dryRun` preview |
 
 ## Troubleshooting
 

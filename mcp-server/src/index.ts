@@ -69,7 +69,7 @@ function errorResult(err: unknown) {
   return { content: [{ type: "text" as const, text: message }], isError: true };
 }
 
-const server = new McpServer({ name: "cs2-mcp", version: "0.9.0" });
+const server = new McpServer({ name: "cs2-mcp", version: "0.9.1" });
 
 server.registerTool(
   "cs2_ping",
@@ -2445,6 +2445,162 @@ registerJsonTool(
   "/city/leisure/types",
 );
 
+// Advanced diagnostics, planning and 1.7 fixes
+server.registerTool(
+  "cs2_fence_diagnostics",
+  {
+    title: "Diagnose fence placement",
+    description: "Check slope and nearby buildings before placing a 1.7 fence along a road or between two points.",
+    inputSchema: {
+      road: z.string().optional().describe("Road segment 'index:version' (alternative to x1/z1/x2/z2)"),
+      x1: z.number().optional(), z1: z.number().optional(), x2: z.number().optional(), z2: z.number().optional(),
+    },
+  },
+  async ({ road, x1, z1, x2, z2 }) => {
+    try { return jsonResult(await bridgeJson(`/build/fence/diagnose?${buildQuery({ road, x1, z1, x2, z2 })}`)); }
+    catch (err) { return errorResult(err); }
+  },
+);
+
+server.registerTool(
+  "cs2_power_link",
+  {
+    title: "Link high-voltage line",
+    description: "Try multiple snap/elevation candidates to connect a high-voltage line to a transformer (POST).",
+    inputSchema: {
+      x1: z.number(), z1: z.number(), x2: z.number(), z2: z.number(),
+      prefab: z.string().optional().describe("Default: High-voltage Line"),
+    },
+  },
+  async ({ x1, z1, x2, z2, prefab }) => {
+    try { return jsonResult(await bridgeJson(`/build/power/link?${buildQuery({ x1, z1, x2, z2, prefab })}`, 25_000)); }
+    catch (err) { return errorResult(err); }
+  },
+);
+
+registerJsonTool(
+  "cs2_service_coverage",
+  "Service coverage diagnostic",
+  "Healthcare, fire, police, park, education, post, shelter and welfare coverage: facility types, capacity, range and covered network nodes.",
+  "/city/service-coverage",
+);
+
+registerJsonTool(
+  "cs2_safety",
+  "Safety and hazard diagnostic",
+  "Crime rate/count, escaped arrests, homelessness, wellbeing/health levels, danger level and entities in danger.",
+  "/city/safety",
+);
+
+registerJsonTool(
+  "cs2_milestones",
+  "Milestone progression",
+  "Achieved and next milestone with XP requirement, reward, map-tile permits and loan limit.",
+  "/city/milestones",
+);
+
+registerJsonTool(
+  "cs2_finance_detail",
+  "Detailed finance breakdown",
+  "Monthly income/expense by source, taxable income by zone class, household/company wealth and service worker gaps.",
+  "/city/finance/detail",
+);
+
+server.registerTool(
+  "cs2_tourism",
+  {
+    title: "Tourism statistics",
+    description: "Tourists, tourist income, lodging usage and optional target-tourist estimate from attractiveness.",
+    inputSchema: { attractiveness: z.number().int().optional().describe("Attractiveness value for probability estimate") },
+  },
+  async ({ attractiveness }) => {
+    try { return jsonResult(await bridgeJson(`/city/tourism?${buildQuery({ attractiveness })}`)); }
+    catch (err) { return errorResult(err); }
+  },
+);
+
+server.registerTool(
+  "cs2_tiles_plan",
+  {
+    title: "Recommend map tiles to buy",
+    description: "Rank unowned map tiles by buildable land, adjacency to owned tiles, natural resources and distance, for full-map expansion.",
+    inputSchema: { top: z.number().int().min(1).max(30).optional().describe("Number of recommendations (default 10)") },
+  },
+  async ({ top }) => {
+    try { return jsonResult(await bridgeJson(`/city/tiles/plan?${buildQuery({ top })}`, 20_000)); }
+    catch (err) { return errorResult(err); }
+  },
+);
+
+server.registerTool(
+  "cs2_site_recommend",
+  {
+    title: "Recommend building sites",
+    description: "Score candidate coordinates by land value, pollution, noise, groundwater, slope and distance for a given zone/building kind.",
+    inputSchema: {
+      kind: z.string().optional().describe("residential|commercial|industrial|office|park|utility (default residential)"),
+      x: z.number().optional(), z: z.number().optional(),
+      radius: z.number().optional().describe("Search radius in meters (default 1200)"),
+      top: z.number().int().min(1).max(30).optional(),
+    },
+  },
+  async ({ kind, x, z, radius, top }) => {
+    try { return jsonResult(await bridgeJson(`/city/site-recommend?${buildQuery({ kind, x, z, radius, top })}`, 25_000)); }
+    catch (err) { return errorResult(err); }
+  },
+);
+
+registerJsonTool(
+  "cs2_transit_audit",
+  "Transit and traffic audit",
+  "Line count, traffic flow and bottlenecks, transport usage totals, passengers by mode and cargo volumes.",
+  "/city/transit/audit",
+);
+
+registerJsonTool(
+  "cs2_city_snapshot",
+  "Full city snapshot",
+  "One-call snapshot of overview, demand, budget, services, labor, zoning, notifications, traffic, tiles, districts, transit, milestones, safety, tourism and finance.",
+  "/city/snapshot",
+);
+
+server.registerTool(
+  "cs2_utility_plan",
+  {
+    title: "Utility connectivity plan",
+    description: "List power/pipeline disconnection warnings and preview or apply a water, sewage or power line (dryRun=true by default, POST).",
+    inputSchema: {
+      x1: z.number().optional(), z1: z.number().optional(), x2: z.number().optional(), z2: z.number().optional(),
+      prefab: z.string().optional().describe("Small Water Marker | Small Sewage Marker | Low-voltage Ground Cable | High-voltage Line"),
+      dryRun: z.boolean().optional().describe("Preview only (default true)"),
+      snap: z.number().optional(),
+    },
+  },
+  async ({ x1, z1, x2, z2, prefab, dryRun, snap }) => {
+    try { return jsonResult(await bridgeJson(`/build/utility/plan?${buildQuery({ x1, z1, x2, z2, prefab, dryRun, snap })}`, 20_000)); }
+    catch (err) { return errorResult(err); }
+  },
+);
+
+server.registerTool(
+  "cs2_terrain_edit",
+  {
+    title: "Edit terrain with native brush",
+    description: "Raise, level, soften or slope terrain through TerrainSystem.ApplyBrush (POST). Save first; dryRun=true previews height and slope.",
+    inputSchema: {
+      x: z.number(), z: z.number(),
+      radius: z.number().optional().describe("Brush radius in meters (8-200, default 40)"),
+      type: z.enum(["Shift", "Level", "Soften", "Slope"]).optional().describe("Terraforming type (default Shift)"),
+      strength: z.number().optional().describe("Brush strength -1..1 (default 0.25)"),
+      dryRun: z.boolean().optional().describe("Preview only (default true)"),
+    },
+  },
+  async ({ x, z, radius, type, strength, dryRun }) => {
+    try { return jsonResult(await bridgeJson(`/build/terrain/edit?${buildQuery({ x, z, radius, type, strength, dryRun })}`, 25_000)); }
+    catch (err) { return errorResult(err); }
+  },
+);
+
 const transport = new StdioServerTransport();
 await server.connect(transport);
-console.error(`cs2-mcp 0.9.0 running on stdio (bridge: ${BRIDGE_URL})`);
+console.error(`cs2-mcp 0.9.1 running on stdio (bridge: ${BRIDGE_URL})`);

@@ -96,7 +96,7 @@ claude mcp add cs2 -- node <仓库路径>\mcp-server\dist\index.js
 
 启动游戏、读取存档，然后问 Claude："看看我的城市财政状况"、"在河边划一片住宅区"、"修一条路把工业区接上高速"。
 
-## 工具总览（94 个）
+## 工具总览（106 个）
 
 **状态与画面**
 
@@ -214,6 +214,24 @@ claude mcp add cs2 -- node <仓库路径>\mcp-server\dist\index.js
 | `cs2_place_activity_prop` | 放置 `placeable=true` 的活动点道具（长椅类为 `placeable=false`，随公园建筑生成） |
 | `cs2_activity_locations` / `cs2_activity_diverts` | 查看生成的活动点实体与当前正在顺路停留的市民统计 |
 | `cs2_leisure_overview` / `cs2_leisure_districts` / `cs2_leisure_types` | 读取重做后的休闲系统：分类型体验分解、幸福度贡献来源、休闲区访客/评分/经济与休闲类型等级 |
+
+## 高级诊断与全图规划工具（13 个）
+
+| 工具 | 说明 |
+|---|---|
+| `cs2_fence_diagnostics` | 建围栏前检查沿线坡度与附近建筑，给出可否放置的诊断与建议 |
+| `cs2_power_link` | 自动尝试多组吸附/高程候选，接通高压线到变压器 |
+| `cs2_service_coverage` | 按服务类型汇总设施容量、覆盖半径与已覆盖网络节点 |
+| `cs2_safety` | 犯罪率/犯罪数、危险等级、受威胁实体、无家可归与幸福健康指标 |
+| `cs2_milestones` | 已达成与下一里程碑的 XP 要求、奖励、地块许可与贷款上限 |
+| `cs2_finance_detail` | 逐项收入/支出、各类税基、财富分布与服务人力缺口 |
+| `cs2_tourism` | 游客数、旅游收入、住宿使用率与可选吸引力估算 |
+| `cs2_tiles_plan` | 按可建面积、与已有地块相邻度、资源禀赋与距离推荐下一批应购地块 |
+| `cs2_site_recommend` | 按地价、污染、噪音、地下水、坡度与距离推荐建筑选址 |
+| `cs2_transit_audit` | 线路数、交通流量与瓶颈、运输量总计、分方式客流与货运 |
+| `cs2_city_snapshot` | 一次调用汇总全城关键指标，便于交接或施工前后对比 |
+| `cs2_utility_plan` | 列出水电管线未连接警告，并预览或铺设水/污水/电缆 |
+| `cs2_terrain_edit` | 通过游戏原生地形笔刷抬升/平整/柔化/放坡，`dryRun` 可先预览 |
 
 ## 排障
 
