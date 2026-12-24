@@ -42,6 +42,8 @@ npm run build
 
 The mod deploys to `%USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines II\Mods\CS2MCP\` and loads automatically on game start — no Paradox Mods publishing required. To disable it temporarily, rename the folder to `.CS2MCP`.
 
+Local DLLs are loaded directly by the game's Builtin modding runtime and are not part of a Paradox Mods playset, so the mod **will not appear in the in-game Content Manager / Mods list** — this is expected. To confirm it loaded, check `Logs\CS2MCP.log` for `bridge listening on http://127.0.0.1:8642` or call the `cs2_ping` tool.
+
 ### Game path configuration
 
 Building the mod references assemblies from the game folder. Resolution order (first match wins):
@@ -91,7 +93,7 @@ claude mcp add cs2 -- node <repo-path>\mcp-server\dist\index.js
 
 Start the game, load a save, then ask Claude: "How are my city's finances?", "Zone a residential area by the river", "Build a road connecting the industrial area to the highway".
 
-## Tool Reference (62 tools)
+## Tool Reference (94 tools)
 
 **State & view**
 
@@ -200,6 +202,17 @@ Regression checks: `cd mcp-server && npm test`; from the repository root,
 | `cs2_dismiss_popups` | Close open milestone/signature popups (releases the forced pause) |
 | `cs2_set_popups` | Turn the game's blocking popups off, or let the mod auto-close them |
 | `cs2_save_game` | Trigger a save (recommended before large AI operations) |
+
+## Cities: Skylines II 1.7 ("Park Adventures") tools
+
+| Tool | Description |
+|---|---|
+| `cs2_list_fence_prefabs` / `cs2_list_fences` | List placeable `FencePrefab` / `NetFencePrefab` prefabs and placed fence segments |
+| `cs2_build_fence` | Build a fence parallel to a road (`road`, `side`, `gap`, `t1`, `t2`) or between two points (`x1,z1,x2,z2`), through the native network build pipeline |
+| `cs2_list_activity_props` | List 1.7 props with activity points and their `ActivityType` values |
+| `cs2_place_activity_prop` | Place an activity prop (e.g. a bench) through the object placement pipeline |
+| `cs2_activity_locations` / `cs2_activity_diverts` | Inspect generated activity points and citizens currently diverting to them (顺路停留) |
+| `cs2_leisure_overview` / `cs2_leisure_districts` / `cs2_leisure_types` | Read the reworked leisure system: per-type experience breakdown, contribution sources, district visitors/rating/economy and leisure type levels |
 
 ## Troubleshooting
 

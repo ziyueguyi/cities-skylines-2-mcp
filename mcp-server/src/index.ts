@@ -69,7 +69,7 @@ function errorResult(err: unknown) {
   return { content: [{ type: "text" as const, text: message }], isError: true };
 }
 
-const server = new McpServer({ name: "cs2-mcp", version: "0.8.0" });
+const server = new McpServer({ name: "cs2-mcp", version: "0.9.0" });
 
 server.registerTool(
   "cs2_ping",
@@ -2225,6 +2225,226 @@ registerJsonTool(
   "/build/tools/status",
 );
 
+// ---------------------------------------------------------------------------
+// Cities: Skylines II 1.7 ("Park Adventures") tools: fences, activity diverts
+// and the reworked leisure system.
+// ---------------------------------------------------------------------------
+
+function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
+  const sp = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) sp.set(key, String(value));
+  }
+  return bridgeQueryString(sp);
+}
+
+server.registerTool(
+  "cs2_list_fence_prefabs",
+  {
+    title: "List fence prefabs",
+    description:
+      "List 1.7 fence prefabs (FencePrefab / NetFencePrefab) with width and lock status. " +
+      "Pass a name to cs2_build_fence; omit prefab there to use the first unlocked fence.",
+    inputSchema: {
+      query: z.string().optional().describe("Name filter (case-insensitive)"),
+      limit: z.number().int().min(1).max(200).optional().describe("Max results (default 100)"),
+    },
+  },
+  async ({ query, limit }) => {
+    try {
+      return jsonResult(await bridgeJson(`/prefabs/fences?${buildQuery({ query, limit })}`));
+    } catch (err) {
+      return errorResult(err);
+    }
+  },
+);
+
+server.registerTool(
+  "cs2_list_fences",
+  {
+    title: "List placed fences",
+    description:
+      "List placed 1.7 fence segments with entity id, prefab, endpoints and length. " +
+      "Supports name-less spatial filtering (x/z/radius) and cs2_demolish accepts the entity id.",
+    inputSchema: {
+      x: z.number().optional().describe("Center X for spatial filter"),
+      z: z.number().optional().describe("Center Z for spatial filter"),
+      radius: z.number().optional().describe("Radius in meters (default 250)"),
+      limit: z.number().int().min(1).max(500).optional().describe("Max results (default 100)"),
+    },
+  },
+  async ({ x, z, radius, limit }) => {
+    try {
+      return jsonResult(await bridgeJson(`/city/fences?${buildQuery({ x, z, radius, limit })}`));
+    } catch (err) {
+      return errorResult(err);
+    }
+  },
+);
+
+server.registerTool(
+  "cs2_build_fence",
+  {
+    title: "Build a fence",
+    description:
+      "Place a 1.7 fence through the game's native network build pipeline. Two modes: " +
+      "(1) parallel to a road: pass road='index:version' (from cs2_road_graph), side=left|right, gap in meters " +
+      "from the road edge and optional t1/t2 along the segment; (2) free endpoints: pass x1,z1,x2,z2. " +
+      "prefab is optional (first unlocked fence is used). dryRun=true previews the geometry without building.",
+    inputSchema: {
+      prefab: z.string().optional().describe("Fence prefab name from cs2_list_fence_prefabs"),
+      road: z.string().optional().describe("Road segment 'index:version' from cs2_road_graph (parallel mode)"),
+      side: z.enum(["left", "right"]).optional().describe("Side of the road as seen from its start to its end (default right)"),
+      gap: z.number().optional().describe("Offset from the road edge in meters (default 0.5)"),
+      t1: z.number().min(0).max(0.98).optional().describe("Start position along the road curve (default 0)"),
+      t2: z.number().min(0.02).max(1).optional().describe("End position along the road curve (default 1)"),
+      x1: z.number().optional().describe("Start X (free-endpoint mode)"),
+      z1: z.number().optional().describe("Start Z (free-endpoint mode)"),
+      x2: z.number().optional().describe("End X (free-endpoint mode)"),
+      z2: z.number().optional().describe("End Z (free-endpoint mode)"),
+      dryRun: z.boolean().optional().describe("Preview geometry only; nothing is built"),
+      force: z.boolean().optional().describe("Build even if the prefab is locked by a milestone"),
+    },
+  },
+  async ({ prefab, road, side, gap, t1, t2, x1, z1, x2, z2, dryRun, force }) => {
+    try {
+      return jsonResult(await bridgeJson(`/build/fence?${buildQuery({ prefab, road, side, gap, t1, t2, x1, z1, x2, z2, dryRun, force })}`, 15_000));
+    } catch (err) {
+      return errorResult(err);
+    }
+  },
+);
+
+server.registerTool(
+  "cs2_list_activity_props",
+  {
+    title: "List activity props and activity types",
+    description:
+      "List 1.7 prefabs with activity points (ActivityPropData / ActivityLocationElement / ActivityLocationData) " +
+      "and their supported ActivityType values (BenchSitting, GroundSitting, Selfies, ...). " +
+      "placeable=true props can be placed with cs2_place_activity_prop.",
+    inputSchema: {
+      query: z.string().optional().describe("Name filter (case-insensitive)"),
+      limit: z.number().int().min(1).max(200).optional().describe("Max results (default 80)"),
+    },
+  },
+  async ({ query, limit }) => {
+    try {
+      return jsonResult(await bridgeJson(`/prefabs/activity-props?${buildQuery({ query, limit })}`));
+    } catch (err) {
+      return errorResult(err);
+    }
+  },
+);
+
+server.registerTool(
+  "cs2_place_activity_prop",
+  {
+    title: "Place an activity prop",
+    description:
+      "Place a 1.7 activity prop (e.g. a bench with an activity point) through the game's object placement " +
+      "pipeline. Citizens on trips can divert to nearby activity points (顺路停留).",
+    inputSchema: {
+      prefab: z.string().describe("Prop prefab name from cs2_list_activity_props (placeable=true)"),
+      x: z.number().describe("World X"),
+      z: z.number().describe("World Z"),
+      y: z.number().optional().describe("World Y (default: sampled terrain height)"),
+      rotation: z.number().optional().describe("Y rotation in degrees"),
+      force: z.boolean().optional().describe("Place even if locked by a milestone"),
+    },
+  },
+  async ({ prefab, x, z, y, rotation, force }) => {
+    try {
+      return jsonResult(await bridgeJson(`/build/activity-prop?${buildQuery({ prefab, x, z, y, rotation, force })}`, 15_000));
+    } catch (err) {
+      return errorResult(err);
+    }
+  },
+);
+
+server.registerTool(
+  "cs2_activity_locations",
+  {
+    title: "List generated activity points",
+    description:
+      "List 1.7 activity location entities generated by props, with position, activity types, parent entity and " +
+      "connection status. Supports spatial filtering and activitiesOnly to exclude non-activity locations.",
+    inputSchema: {
+      x: z.number().optional().describe("Center X for spatial filter"),
+      z: z.number().optional().describe("Center Z for spatial filter"),
+      radius: z.number().optional().describe("Radius in meters (default 250)"),
+      limit: z.number().int().min(1).max(300).optional().describe("Max results (default 100)"),
+      activitiesOnly: z.boolean().optional().describe("Only locations that expose one or more activity types"),
+    },
+  },
+  async ({ x, z, radius, limit, activitiesOnly }) => {
+    try {
+      return jsonResult(await bridgeJson(`/city/activity/locations?${buildQuery({ x, z, radius, limit, activitiesOnly })}`));
+    } catch (err) {
+      return errorResult(err);
+    }
+  },
+);
+
+server.registerTool(
+  "cs2_activity_diverts",
+  {
+    title: "Inspect activity diverts",
+    description:
+      "Diagnose 1.7 'Activity Diverts' (顺路停留): number of citizens currently diverting to an activity point, " +
+      "citizens engaged in an activity, breakdown by trip purpose and target kind, plus sample positions. " +
+      "Counts update while the simulation runs.",
+    inputSchema: {
+      limit: z.number().int().min(1).max(50).optional().describe("Max sample citizens (default 10)"),
+    },
+  },
+  async ({ limit }) => {
+    try {
+      return jsonResult(await bridgeJson(`/city/activity/diverts?${buildQuery({ limit })}`));
+    } catch (err) {
+      return errorResult(err);
+    }
+  },
+);
+
+registerJsonTool(
+  "cs2_leisure_overview",
+  "Get city leisure statistics",
+  "1.7 reworked leisure system: daily experience breakdown per LeisureType (appeal, efficiency, rating, " +
+    "profitability, policies), happiness contribution by source (District, PlayerBuilt, Commercial, Travel), " +
+    "no-leisure happiness and aggregate leisure district visitors/capacity/revenue.",
+  "/city/leisure",
+);
+
+server.registerTool(
+  "cs2_leisure_districts",
+  {
+    title: "List leisure districts",
+    description:
+      "List 1.7 leisure districts (Park Adventures) with visitors, capacity, average rating, revenue, " +
+      "maintenance percentage, appeal/fair price, building composition (zoo / amusement park / nature reserve / " +
+      "city park), economy and review score.",
+    inputSchema: {
+      limit: z.number().int().min(1).max(200).optional().describe("Max results (default 100)"),
+    },
+  },
+  async ({ limit }) => {
+    try {
+      return jsonResult(await bridgeJson(`/city/leisure/districts?${buildQuery({ limit })}`));
+    } catch (err) {
+      return errorResult(err);
+    }
+  },
+);
+
+registerJsonTool(
+  "cs2_leisure_types",
+  "Get leisure type levels",
+  "1.7 leisure type progression: achieved level and accumulated experience per LeisureType (Meals, " +
+    "Entertainment, CityPark, Zoo, NatureReserve, AmusementPark, ...).",
+  "/city/leisure/types",
+);
+
 const transport = new StdioServerTransport();
 await server.connect(transport);
-console.error(`cs2-mcp 0.8.0 running on stdio (bridge: ${BRIDGE_URL})`);
+console.error(`cs2-mcp 0.9.0 running on stdio (bridge: ${BRIDGE_URL})`);

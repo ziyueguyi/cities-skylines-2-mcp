@@ -231,6 +231,27 @@ namespace CS2MCP
                             return DeleteDistrict(request);
                         case "/districts/detail":
                             return DistrictDetail(request);
+                // Cities: Skylines II 1.7 ("Park Adventures") endpoints
+                case "/prefabs/fences":
+                    return ListFencePrefabs(request);
+                case "/city/fences":
+                    return ListPlacedFences(request);
+                case "/build/fence":
+                    return BuildFence(request);
+                case "/prefabs/activity-props":
+                    return ListActivityProps(request);
+                case "/build/activity-prop":
+                    return PlaceActivityProp(request);
+                case "/city/activity/locations":
+                    return ListActivityLocations(request);
+                case "/city/activity/diverts":
+                    return GetActivityDiverts(request);
+                case "/city/leisure":
+                    return GetLeisureOverview(request);
+                case "/city/leisure/districts":
+                    return ListLeisureDistricts(request);
+                case "/city/leisure/types":
+                    return GetLeisureTypes(request);
                 default:
                     return BridgeResponse.Error(404,
                         $"unknown endpoint: {request.Path}; available: /ping /state /city/overview /city/demand " +

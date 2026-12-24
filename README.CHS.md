@@ -42,6 +42,8 @@ npm run build
 
 Mod 会部署到 `%USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines II\Mods\CS2MCP\`，游戏启动时自动加载，无需发布到 Paradox Mods。想临时禁用：把该文件夹改名为 `.CS2MCP`。
 
+本地 DLL 由游戏内置（Builtin）Modding 运行时直接加载，不属于 Paradox Mods 的 playset，因此**不会出现在游戏内「内容管理器 / Mod 列表」界面中**，这是正常行为。验证是否加载成功：查看 `Logs\CS2MCP.log` 是否出现 `bridge listening on http://127.0.0.1:8642`，或调用 `cs2_ping` 工具。
+
 ### 游戏路径配置
 
 编译 Mod 需要引用游戏目录下的程序集。查找顺序（先命中先用）：
@@ -91,7 +93,7 @@ claude mcp add cs2 -- node <仓库路径>\mcp-server\dist\index.js
 
 启动游戏、读取存档，然后问 Claude："看看我的城市财政状况"、"在河边划一片住宅区"、"修一条路把工业区接上高速"。
 
-## 工具总览（65 个）
+## 工具总览（94 个）
 
 **状态与画面**
 
@@ -196,6 +198,17 @@ claude mcp add cs2 -- node <仓库路径>\mcp-server\dist\index.js
 | `cs2_dismiss_popups` | 关闭里程碑/地标解锁弹窗（解除强制暂停） |
 | `cs2_set_popups` | 关闭游戏的阻断式弹窗选项，或让 Mod 自动关闭弹窗 |
 | `cs2_save_game` | 触发存档（建议 AI 大规模操作前调用） |
+
+## 1.7（公园探险）新增工具
+
+| 工具 | 说明 |
+|---|---|
+| `cs2_list_fence_prefabs` / `cs2_list_fences` | 列出可放置的围栏预置（`FencePrefab` / `NetFencePrefab`）与已放置的围栏段 |
+| `cs2_build_fence` | 沿道路（`road`、`side`、`gap`、`t1`、`t2`）或两点之间（`x1,z1,x2,z2`）建围栏，走游戏原生网络建造管线 |
+| `cs2_list_activity_props` | 列出带活动点的道具预置及其活动类型（`ActivityType`） |
+| `cs2_place_activity_prop` | 放置带活动点的道具（如长椅），走游戏原生对象放置管线 |
+| `cs2_activity_locations` / `cs2_activity_diverts` | 查看生成的活动点实体与当前正在顺路停留的市民统计 |
+| `cs2_leisure_overview` / `cs2_leisure_districts` / `cs2_leisure_types` | 读取重做后的休闲系统：分类型体验分解、幸福度贡献来源、休闲区访客/评分/经济与休闲类型等级 |
 
 ## 排障
 

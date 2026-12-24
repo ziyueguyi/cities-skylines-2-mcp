@@ -101,3 +101,56 @@ test("PR 4 tools preserve POST mutations, GET diagnostics, encoding and dry runs
     assert.ok(tools.tools.some((tool) => tool.name === name), `Missing tool: ${name}`);
   }
 });
+
+test("1.7 fence, activity divert and leisure tools forward routes and parameters", async (t) => {
+  const { client, requests } = await openBridge(t);
+  const call = async (name, args) => {
+    const result = await client.callTool({ name, arguments: args });
+    assert.ok(!result.isError, JSON.stringify(result));
+    return requests.at(-1);
+  };
+
+  const names = [
+    "cs2_list_fence_prefabs", "cs2_list_fences", "cs2_build_fence",
+    "cs2_list_activity_props", "cs2_place_activity_prop",
+    "cs2_activity_locations", "cs2_activity_diverts",
+    "cs2_leisure_overview", "cs2_leisure_districts", "cs2_leisure_types",
+  ];
+  const tools = await client.listTools();
+  for (const name of names) {
+    assert.ok(tools.tools.some((tool) => tool.name === name), `Missing tool: ${name}`);
+  }
+
+  let request = await call("cs2_list_fence_prefabs", { query: "Wooden Fence", limit: 20 });
+  assert.equal(request.method, "GET");
+  assert.equal(request.url.pathname, "/prefabs/fences");
+  assert.equal(request.url.searchParams.get("query"), "Wooden Fence");
+
+  request = await call("cs2_build_fence", { road: "12:3", side: "left", gap: 1.5,
+    prefab: "Stone Fence", t1: 0.1, t2: 0.9, dryRun: true });
+  assert.equal(request.method, "POST");
+  assert.equal(request.url.pathname, "/build/fence");
+  assert.equal(request.url.searchParams.get("road"), "12:3");
+  assert.equal(request.url.searchParams.get("gap"), "1.5");
+  assert.equal(request.url.searchParams.get("t2"), "0.9");
+  assert.equal(request.url.searchParams.get("dryRun"), "true");
+
+  request = await call("cs2_place_activity_prop", { prefab: "Park Bench + Activity", x: 10, z: -20, rotation: 90 });
+  assert.equal(request.method, "POST");
+  assert.equal(request.url.pathname, "/build/activity-prop");
+  assert.equal(request.url.searchParams.get("prefab"), "Park Bench + Activity");
+  assert.equal(request.url.searchParams.get("rotation"), "90");
+
+  for (const [name, path] of [
+    ["cs2_list_fences", "/city/fences"],
+    ["cs2_list_activity_props", "/prefabs/activity-props"],
+    ["cs2_activity_locations", "/city/activity/locations"],
+    ["cs2_activity_diverts", "/city/activity/diverts"],
+    ["cs2_leisure_overview", "/city/leisure"],
+    ["cs2_leisure_districts", "/city/leisure/districts"],
+    ["cs2_leisure_types", "/city/leisure/types"],
+  ]) {
+    assert.equal((await call(name, {})).url.pathname, path);
+    assert.equal(requests.at(-1).method, "GET");
+  }
+});
