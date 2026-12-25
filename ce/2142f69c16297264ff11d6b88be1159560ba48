@@ -1,0 +1,27 @@
+tests/SelectionGeometryTests.cs
+  s_ed8614d1a2d288::t_1e4040c404cc7d 1-23
+CS2MCP.Bridge/SelectionGeometry.cs
+  s_ed8614d1a2d288::t_1e4040c404cc7d 1-61
+CS2MCP.Bridge/RequestHandlers.Selection.cs
+  s_ed8614d1a2d288::t_1e4040c404cc7d 9,11-12,17,22-26
+AGENT_HANDOFF.md
+  s_ed8614d1a2d288::t_a0e977fa2b1a1f 5-6
+tests/bridge-regressions.ps1
+  s_ed8614d1a2d288::t_1e4040c404cc7d 5-6,11-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ce2142f69c16297264ff11d6b88be1159560ba48",
+  "prompts": {},
+  "sessions": {
+    "s_ed8614d1a2d288": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab3f-4ae4-7ff2-a690-fff35e98d8f8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "sxzhang1 <sxzhang1@leqee.com>"
+    }
+  }
+}
