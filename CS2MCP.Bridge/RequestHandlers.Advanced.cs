@@ -192,6 +192,23 @@ namespace CS2MCP
                     candidate.Query["dryRun"] = "false";
 
                     BridgeResponse result = ConnectRoad(candidate);
+                    if (result == null)
+                    {
+                        // ConnectRoad queued the build and the road tool system will
+                        // complete the candidate request asynchronously. We cannot
+                        // block here (both run on the game main thread), so report
+                        // the submission and let callers verify the outcome.
+                        return BridgeResponse.Json(new
+                        {
+                            connected = true,
+                            queued = true,
+                            attempts = tried,
+                            snap = snaps[s],
+                            e1 = elevations[e, 0],
+                            e2 = elevations[e, 1],
+                            note = "high-voltage line build was queued; verify with cs2_utility_plan or cs2_notifications",
+                        });
+                    }
                     JObject parsed = ParseJson(result);
                     if (result.Status == 200 && (parsed == null || parsed["error"] == null))
                     {
