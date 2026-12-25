@@ -88,7 +88,7 @@ async function bridgeFetch(path: string, timeoutMs: number): Promise<Response> {
   if (isMutatingPath(route)) {
     const mode = process.env.CS2_MODE ?? (process.env.CS2_OPERATION_ID ? "readonly" : "construction");
     const params = new URLSearchParams(path.split("?")[1]);
-    const preview = ["/build/terrain/edit", "/build/road/connect"].includes(route) &&
+    const preview = ["/build/terrain/edit", "/build/road/connect", "/build/grid"].includes(route) &&
       params.get("dryRun") === "true";
     if (mode !== "construction" && !preview) throw new BridgeError("Read-only mode");
     const selection = JSON.parse(process.env.CS2_SELECTION || "null");
