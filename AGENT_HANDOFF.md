@@ -2,7 +2,7 @@
 
 ## Next agent
 
-The latest offline runs passed 24 MCP tests and the bridge smoke test, including a rejected save, logged failure reason and successful retry in the same session.
+On Windows with Node and PowerShell 7, install the locked dependencies using `npm --prefix mcp-server ci` and run `pwsh -NoProfile -File tests/verify-offline.ps1`. This runs the MCP suite, bridge smoke test, mock Codex adapter and standalone C# checks. The smoke test includes rejected saves and retries. The MCP suite checks cancelled operations, malformed selections and offline planning.
 
 Run `pwsh -NoProfile -File tests/bridge-regressions.ps1` for the standalone C# geometry checks. The 12 grid checks and the shared selection checks passed locally. The latter cover stop margins, missing coordinates and cubic roads crossing a concave boundary. The game-specific adapter still requires the game's assemblies.
 
@@ -13,7 +13,7 @@ The user paused panel development. Keep the existing C# skeleton and defer furth
 3. Check side effects outside the selection, especially road splits, demolition and terrain edits. Current checks are conservative estimates. Unsupported writes are blocked. Validate road previews against terrain and prefab constraints before adding construction support.
 4. Check backup limits and recovery after interrupted saves. The bridge blocks new backups at the configured limit. Cleanup is manual. Verify logs and restoration using the recorded save ID. Do not capture screenshots for logs.
 
-The offline run at 28998d8 passed 23 MCP tests, bridge smoke tests and a mock Codex adapter test. The added regression checks that an approved but cancelled operation sends no game POST and an active operation sends exactly one. No game runtime or real provider session has been tested here.
+No game runtime or real provider session has been tested here.
 
 ## Current implementation and verification
 
