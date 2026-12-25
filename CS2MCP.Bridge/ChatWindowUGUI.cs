@@ -178,7 +178,7 @@ namespace CS2MCP
             var pimg = go.GetComponent<Image>();
             pimg.sprite = m_Rounded;
             pimg.type = Image.Type.Sliced;
-            pimg.color = new Color(0.07f, 0.09f, 0.15f, 0.78f);
+            pimg.color = new Color(0.07f, 0.09f, 0.15f, 0.62f);
             var layout = go.GetComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(10, 10, 0, 10);
             layout.spacing = 6f;
@@ -195,7 +195,7 @@ namespace CS2MCP
             var timg = title.GetComponent<Image>();
             timg.sprite = m_Rounded;
             timg.type = Image.Type.Sliced;
-            timg.color = new Color(0.13f, 0.17f, 0.27f, 0.92f);
+            timg.color = new Color(0.13f, 0.17f, 0.27f, 0.75f);
             Le(title, null, 30, 1f, null);
             var tlg = title.GetComponent<HorizontalLayoutGroup>();
             tlg.padding = new RectOffset(12, 8, 0, 0);
@@ -225,7 +225,7 @@ namespace CS2MCP
             var simg = scrollGo.GetComponent<Image>();
             simg.sprite = m_Rounded;
             simg.type = Image.Type.Sliced;
-            simg.color = new Color(0.05f, 0.07f, 0.12f, 0.55f);
+            simg.color = new Color(0.05f, 0.07f, 0.12f, 0.4f);
             m_Scroll = scrollGo.GetComponent<ScrollRect>();
             m_Scroll.horizontal = false;
             m_Scroll.vertical = true;
@@ -287,10 +287,10 @@ namespace CS2MCP
             Le(col, 54, null, null, 1f);
 
             m_Send = MakeButton(col.transform, "发送", 0);
-            m_Send.GetComponent<Image>().color = new Color(0.24f, 0.42f, 0.70f, 0.92f);
+            m_Send.GetComponent<Image>().color = new Color(0.24f, 0.42f, 0.70f, 0.78f);
             m_Send.onClick.AddListener(SendFromPanel);
             m_Stop = MakeButton(col.transform, "停止", 0);
-            m_Stop.GetComponent<Image>().color = new Color(0.45f, 0.22f, 0.22f, 0.92f);
+            m_Stop.GetComponent<Image>().color = new Color(0.45f, 0.22f, 0.22f, 0.78f);
             m_Stop.onClick.AddListener(() => Bridge?.Chat?.Stop());
         }
 
@@ -457,7 +457,7 @@ namespace CS2MCP
             var img = go.GetComponent<Image>();
             img.sprite = m_Rounded;
             img.type = Image.Type.Sliced;
-            img.color = new Color(0.20f, 0.28f, 0.42f, 0.92f);
+            img.color = new Color(0.20f, 0.28f, 0.42f, 0.78f);
             var button = go.GetComponent<Button>();
             button.targetGraphic = img;
             var labelObj = MakeText(go.transform, "Label", 12, TextAnchor.MiddleCenter);
@@ -475,7 +475,7 @@ namespace CS2MCP
             var img = go.GetComponent<Image>();
             img.sprite = m_Rounded;
             img.type = Image.Type.Sliced;
-            img.color = new Color(0.10f, 0.13f, 0.20f, 0.85f);
+            img.color = new Color(0.10f, 0.13f, 0.20f, 0.68f);
             Le(go, null, height, 1f, null);
             var field = go.GetComponent<InputField>();
 
