@@ -157,7 +157,7 @@ namespace CS2MCP
                 return BridgeResponse.Error(400, "provide ?x1=&z1=&x2=&z2= for the two high-voltage line ends");
             }
 
-            float[] snaps = { 0f, 8f, 20f };
+            float[] snaps = { 0f, 8f, 20f, 35f, 50f };
             float[,] elevations = { { 0f, 0f }, { 12f, 12f }, { 25f, 25f } };
             var attempts = new List<object>();
             int tried = 0;
@@ -189,8 +189,34 @@ namespace CS2MCP
                     candidate.Query["snap"] = snaps[s].ToString(System.Globalization.CultureInfo.InvariantCulture);
                     candidate.Query["e1"] = elevations[e, 0].ToString(System.Globalization.CultureInfo.InvariantCulture);
                     candidate.Query["e2"] = elevations[e, 1].ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    candidate.Query["dryRun"] = "false";
+                    candidate.Query["dryRun"] = "true";
 
+                    // Probe first: never queue a line that would hang in the air.
+                    // Both ends must snap to the existing grid (a wire, pole or transformer).
+                    BridgeResponse probe = ConnectRoad(candidate);
+                    JObject probeJson = ParseJson(probe);
+                    bool snappedStart = probeJson?["snappedStart"]?.Value<bool>() ?? false;
+                    bool snappedEnd = probeJson?["snappedEnd"]?.Value<bool>() ?? false;
+                    if (probe.Status != 200 || (!snappedStart && !snappedEnd))
+                    {
+                        attempts.Add(new
+                        {
+                            snap = snaps[s],
+                            e1 = elevations[e, 0],
+                            e2 = elevations[e, 1],
+                            skipped = true,
+                            snappedStart,
+                            snappedEnd,
+                            reason = probe.Status != 200
+                                ? (probeJson != null && probeJson["error"] != null
+                                    ? probeJson["error"].ToString()
+                                    : $"probe failed with HTTP {probe.Status}")
+                                : "neither end snaps to the grid; aim one end at an existing wire, pole or transformer",
+                        });
+                        continue;
+                    }
+
+                    candidate.Query["dryRun"] = "false";
                     BridgeResponse result = ConnectRoad(candidate);
                     if (result == null)
                     {
@@ -235,8 +261,10 @@ namespace CS2MCP
             {
                 connected = false,
                 attempts = tried,
-                note = "all candidate alignments were rejected by the game's collision validation; " +
-                       "try moving the transformer closer to the grid or check the warnings list",
+                note = "no candidate connected: at least one end must snap to the existing grid " +
+                       "(a wire, pole or transformer). Aim an end at the equipment shown " +
+                       "by the Powerline Not Connected warning targets; the other end may land " +
+                       "on a building, which the game connects automatically.",
                 errors = attempts,
             });
         }

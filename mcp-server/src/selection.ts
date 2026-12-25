@@ -70,8 +70,23 @@ export function containsZone(polygon: Point[], params: URLSearchParams) {
     halfX = Math.abs(x2 - x1) / 2;
     halfZ = Math.abs(z2 - z1) / 2;
   } else if (halfX < 8 || halfX > 200) return false;
-  // Include a cell margin for the game's snapped zoning grid.
-  return containsCircle(polygon, { x, z }, Math.hypot(halfX + 8, halfZ + 8));
+  // Sample the cell-margin-padded rectangle instead of its circumscribed
+  // circle: a rectangle hugging a straight selection boundary is safe to
+  // paint, while the circle around it is not, which rejected border zones.
+  const margin = 8;
+  const minX = x - halfX - margin, maxX = x + halfX + margin;
+  const minZ = z - halfZ - margin, maxZ = z + halfZ + margin;
+  if (![minX, maxX, minZ, maxZ].every(Number.isFinite)) return false;
+  const stepsX = Math.max(1, Math.ceil((maxX - minX) / 8));
+  const stepsZ = Math.max(1, Math.ceil((maxZ - minZ) / 8));
+  for (let i = 0; i <= stepsX; i++) {
+    const px = minX + (maxX - minX) * i / stepsX;
+    for (let j = 0; j <= stepsZ; j++) {
+      const pz = minZ + (maxZ - minZ) * j / stepsZ;
+      if (!containsCircle(polygon, { x: px, z: pz }, 0)) return false;
+    }
+  }
+  return true;
 }
 
 export function containsCircle(polygon: Point[], center: Point, radius: number) {

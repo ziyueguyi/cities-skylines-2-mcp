@@ -104,6 +104,8 @@ namespace CS2MCP
                 {
                     dryRun = true,
                     prefab = prefab.name,
+                    snappedStart = start.Entity != Entity.Null,
+                    snappedEnd = end.Entity != Entity.Null,
                     controlPoints = new[] {
                         new { x = bezier.a.x, z = bezier.a.z },
                         new { x = bezier.b.x, z = bezier.b.z },

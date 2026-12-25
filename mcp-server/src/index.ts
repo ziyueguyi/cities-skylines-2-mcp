@@ -2683,7 +2683,7 @@ server.registerTool(
   "cs2_power_link",
   {
     title: "Link high-voltage line",
-    description: "Try multiple snap/elevation candidates to connect a high-voltage line to a transformer (POST).",
+    description: "Try multiple snap/elevation candidates to connect a high-voltage line (POST). Each end must snap to the existing grid; candidates where a line would hang are skipped, so aim both ends at wires or transformers (see cs2_notifications targets).",
     inputSchema: {
       x1: z.number(), z1: z.number(), x2: z.number(), z2: z.number(),
       prefab: z.string().optional().describe("Default: High-voltage Line"),
