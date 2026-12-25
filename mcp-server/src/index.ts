@@ -18,6 +18,8 @@ import { waitForSimulation } from "./simulation-wait.js";
 import { containsCircle, containsZone, containsRoad, containsBuilding, containsSegment } from "./selection.js";
 
 const BRIDGE_URL = (process.env.CS2_BRIDGE_URL ?? "http://127.0.0.1:8642").replace(/\/+$/, "");
+if (!/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(BRIDGE_URL))
+  throw new Error("CS2_BRIDGE_URL must be a loopback HTTP origin");
 const BRIDGE_TOKEN = process.env.CS2MCP_TOKEN?.trim() ?? "";
 const TOOL_LOG_DIR = process.env.CS2_TOOL_LOG_DIR ?? join(process.cwd(), "logs");
 const OPERATION_ID = process.env.CS2_OPERATION_ID ?? "standalone";
@@ -196,6 +198,7 @@ async function bridgeFetch(path: string, timeoutMs: number): Promise<Response> {
   }
   try {
     return await fetch(`${BRIDGE_URL}${path}`, {
+      redirect: "error",
       method: isMutatingPath(route) ? "POST" : "GET",
       headers: BRIDGE_TOKEN ? { "X-CS2MCP-Token": BRIDGE_TOKEN } : {},
       signal: AbortSignal.timeout(timeoutMs),

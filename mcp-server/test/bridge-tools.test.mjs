@@ -9,6 +9,11 @@ async function openBridge(t, env = {}) {
   const requests = [];
   const server = http.createServer((request, response) => {
     requests.push({ method: request.method, url: new URL(request.url, "http://localhost") });
+    if (request.url === "/ping" && env.TEST_REDIRECT) {
+      response.writeHead(302, {Location:"/state"});
+      response.end();
+      return;
+    }
     response.writeHead(200, { "Content-Type": "application/json" });
     if (request.url.startsWith("/build/road/connect?") && request.url.includes("prefab=SnapTest")) {
       const z = request.url.includes("z1=51") ? 51 : 99;
@@ -47,6 +52,12 @@ async function openBridge(t, env = {}) {
   await client.connect(transport);
   return { client, requests };
 }
+
+test("game bridge requests refuse redirects", async (t) => {
+  const {client,requests} = await openBridge(t,{TEST_REDIRECT:"1"});
+  assert.equal((await client.callTool({name:"cs2_ping",arguments:{}})).isError,true);
+  assert.deepEqual(requests.map(r => r.url.pathname),["/ping"]);
+});
 
 test("malformed standalone selection cannot disable the boundary", async (t) => {
   const {client,requests} = await openBridge(t, {CS2_SELECTION:JSON.stringify({polygon:[]})});

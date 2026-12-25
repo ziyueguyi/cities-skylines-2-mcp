@@ -38,7 +38,12 @@ for (const row of await readLogs('job')) {
     op.durationMs = row.durationMs ?? Date.parse(row.at) - Date.parse(op.startedAt);
   }
 }
-const gameBridge=process.env.CS2_BRIDGE_URL||'http://127.0.0.1:8642';
+const gameBridge=(process.env.CS2_BRIDGE_URL||'http://127.0.0.1:8642').replace(/\/+$/, '');
+if (!/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(gameBridge))
+  throw new Error('CS2_BRIDGE_URL must be a loopback HTTP origin');
+function gameFetch(url, options) {
+  return fetch(url, {...options, redirect:'error'});
+}
 const backupLimit = Number(process.env.CS2_BACKUP_LIMIT ?? 0);
 const mode = process.env.CS2_MODE ?? 'readonly';
 if (!['readonly','construction'].includes(mode))
@@ -58,7 +63,7 @@ async function autoBackup(sessionId, operationId, backupId){
   try{
     if (running.get(sessionId)?.operationId !== operationId) throw new Error("Cancelled");
     if (backupLimit) {
-      const list = await fetch(`${gameBridge}/game/saves`, {
+      const list = await gameFetch(`${gameBridge}/game/saves`, {
         headers: {'X-CS2MCP-Token': process.env.CS2MCP_TOKEN || ''},
         signal: AbortSignal.timeout(10000)
       });
@@ -67,12 +72,12 @@ async function autoBackup(sessionId, operationId, backupId){
       const count = saves.filter(save => /^CS2MCP Agent [0-9a-f-]{36}$/i.test(save.name)).length;
       if (count >= backupLimit) throw new Error("Backup limit reached");
     }
-    const r=await fetch(`${gameBridge}/game/save?name=${encodeURIComponent(name)}`,{method:'POST',headers:{Host:new URL(gameBridge).host,'X-CS2MCP-Token':process.env.CS2MCP_TOKEN||''},signal:AbortSignal.timeout(12000)});
+    const r=await gameFetch(`${gameBridge}/game/save?name=${encodeURIComponent(name)}`,{method:'POST',headers:{Host:new URL(gameBridge).host,'X-CS2MCP-Token':process.env.CS2MCP_TOKEN||''},signal:AbortSignal.timeout(12000)});
     const data=await r.json();
     if (!r.ok || data.saving !== true) throw new Error(data.error || "Save request rejected");
     const deadline = Date.now() + 45000;
     while (Date.now() < deadline) {
-      const list = await fetch(`${gameBridge}/game/saves`, {
+      const list = await gameFetch(`${gameBridge}/game/saves`, {
         headers: {'X-CS2MCP-Token': process.env.CS2MCP_TOKEN || ''},
         signal: AbortSignal.timeout(10000)
       });
@@ -234,7 +239,7 @@ const server=http.createServer(async(req,res)=>{try{
    const backup = rows.find(row => row.operationId === operationId && row.type === 'operation_started')?.backup;
    if (!backup?.ok || !backup.name) return send(res,404,{error:'No confirmed backup'});
    const headers = {'X-CS2MCP-Token':process.env.CS2MCP_TOKEN || ''};
-   const list = await fetch(gameBridge + '/game/saves',{headers,signal:AbortSignal.timeout(12000)});
+   const list = await gameFetch(gameBridge + '/game/saves',{headers,signal:AbortSignal.timeout(12000)});
    if (!list.ok) return send(res,502,{error:'Save list unavailable'});
    const {saves} = await list.json();
    const matches = saves.filter(s => (s.name ?? s.displayName) === backup.name &&
@@ -242,7 +247,7 @@ const server=http.createServer(async(req,res)=>{try{
    if (matches.length !== 1) return send(res,409,{error:'Backup missing or ambiguous'});
    if (running.size) return send(res,409,{error:'Task started during lookup'});
    const saveId = matches[0].id;
-   const loaded = await fetch(gameBridge + '/game/load?saveId=' + encodeURIComponent(saveId),
+   const loaded = await gameFetch(gameBridge + '/game/load?saveId=' + encodeURIComponent(saveId),
      {method:'POST',headers,signal:AbortSignal.timeout(12000)});
    const result = await loaded.json();
    const event = {type:'operation_restore',operationId,saveId,name:backup.name,result};

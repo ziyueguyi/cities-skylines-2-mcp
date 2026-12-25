@@ -16,6 +16,8 @@ Each `/chat` creates an `operationId`. In construction mode the bridge requests 
 
 ## Windows 配置与排查
 
+`CS2_BRIDGE_URL` 只接受 `http://127.0.0.1:端口` 或 `http://localhost:端口`。游戏请求拒绝 HTTP 重定向。
+
 重启桥接后，`/operations/recent` 从任务日志恢复最近 1000 条启动记录。缺少结束事件的任务标为 `interrupted`，可按操作编号查询备份。
 
 外部控制端可通过 `POST /approval` 提交 `sessionId`、`operationId`、`id` 和 `decision`。从事件流的 `approval_required` 读取编号并核对路径，选择 `approve` 或 `reject`。服务端按当前任务和有效期校验。此接口与文件确认共用同一请求。
