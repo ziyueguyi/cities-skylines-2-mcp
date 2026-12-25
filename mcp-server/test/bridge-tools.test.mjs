@@ -93,6 +93,12 @@ test("readonly blocks mutations before HTTP but permits reads and explicit previ
   assert.ok(!(await call("cs2_build_grid",{...grid,dryRun:true})).isError);
   assert.equal(requests[2].url.pathname,"/build/grid");
   assert.equal(requests[2].url.searchParams.get("dryRun"),"true");
+  const utility = {x1:0,z1:0,x2:80,z2:80};
+  assert.equal((await call("cs2_utility_plan",{...utility,dryRun:false})).isError,true);
+  assert.equal(requests.length,3);
+  assert.ok(!(await call("cs2_terrain_edit",{x:0,z:0})).isError);
+  assert.ok(!(await call("cs2_utility_plan",utility)).isError);
+  assert.deepEqual(requests.slice(3).map(r => r.url.searchParams.get("dryRun")),["true","true"]);
 });
 
 test("concurrent tool logs link each request to its own call", async (t) => {

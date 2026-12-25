@@ -88,7 +88,7 @@ async function bridgeFetch(path: string, timeoutMs: number): Promise<Response> {
   if (isMutatingPath(route)) {
     const mode = process.env.CS2_MODE ?? (process.env.CS2_OPERATION_ID ? "readonly" : "construction");
     const params = new URLSearchParams(path.split("?")[1]);
-    const preview = ["/build/terrain/edit", "/build/road/connect", "/build/grid"].includes(route) &&
+    const preview = ["/build/terrain/edit", "/build/utility/plan", "/build/road/connect", "/build/grid"].includes(route) &&
       params.get("dryRun") === "true";
     if (mode !== "construction" && !preview) throw new BridgeError("Read-only mode");
     const selection = JSON.parse(process.env.CS2_SELECTION || "null");
@@ -2791,7 +2791,7 @@ server.registerTool(
       snap: z.number().optional(),
     },
   },
-  async ({ x1, z1, x2, z2, prefab, dryRun, snap }) => {
+  async ({ x1, z1, x2, z2, prefab, dryRun = true, snap }) => {
     try { return jsonResult(await bridgeJson(`/build/utility/plan?${buildQuery({ x1, z1, x2, z2, prefab, dryRun, snap })}`, 20_000)); }
     catch (err) { return errorResult(err); }
   },
@@ -2810,7 +2810,7 @@ server.registerTool(
       dryRun: z.boolean().optional().describe("Preview only (default true)"),
     },
   },
-  async ({ x, z, radius, type, strength, dryRun }) => {
+  async ({ x, z, radius, type, strength, dryRun = true }) => {
     try { return jsonResult(await bridgeJson(`/build/terrain/edit?${buildQuery({ x, z, radius, type, strength, dryRun })}`, 25_000)); }
     catch (err) { return errorResult(err); }
   },
