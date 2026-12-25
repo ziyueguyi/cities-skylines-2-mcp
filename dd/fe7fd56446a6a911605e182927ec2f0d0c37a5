@@ -1,0 +1,22 @@
+mcp-server/src/index.ts
+  s_ed8614d1a2d288::t_b9d7c9e33f33b3 247-267,269-284,2879
+  s_ed8614d1a2d288::t_afc2169ce0a363 268
+mcp-server/test/bridge-tools.test.mjs
+  s_ed8614d1a2d288::t_b9d7c9e33f33b3 96-101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ddfe7fd56446a6a911605e182927ec2f0d0c37a5",
+  "prompts": {},
+  "sessions": {
+    "s_ed8614d1a2d288": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab3f-4ae4-7ff2-a690-fff35e98d8f8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "sxzhang1 <sxzhang1@leqee.com>"
+    }
+  }
+}
