@@ -111,11 +111,14 @@ namespace CS2MCP
         {
             try
             {
+                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (string.IsNullOrEmpty(localAppData))
+                    localAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "";
                 string modDir = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Low", "Colossal Order", "Cities Skylines II", "Mods", "CS2MCP");
-                bool exists = System.IO.File.Exists(System.IO.Path.Combine(modDir, "chatui.flag"));
-                if (exists) Mod.Log.Info("chat ui: flag file found at " + modDir);
+                    localAppData, "Low", "Colossal Order", "Cities Skylines II", "Mods", "CS2MCP");
+                string flagPath = System.IO.Path.Combine(modDir, "chatui.flag");
+                bool exists = System.IO.File.Exists(flagPath);
+                Mod.Log.Info($"chat ui: flag path='{flagPath}' exists={exists}");
                 return exists;
             }
             catch (Exception e)
