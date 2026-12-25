@@ -208,6 +208,42 @@ const server=http.createServer(async(req,res)=>{try{
    return send(res,backup.enabled && !backup.ok ? 503 : 200,backup);
  }
  if(req.method==='GET'&&req.url==='/health')return send(res,200,{ok:true,service:'cs2-agent-bridge'});
+ if (req.method === 'GET' && req.url === '/ui') {
+   // Browser chat page: IMGUI text fields cannot take IME (Chinese) input,
+   // so typing happens here and the in-game window mirrors the events.
+   const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>CS2 MCP 助手</title><style>
+body{background:#1c2331;color:#dfe6f2;font-family:"Microsoft YaHei UI","Microsoft YaHei",sans-serif;margin:0;display:flex;flex-direction:column;height:100vh}
+header{padding:10px 16px;background:#232c3f}h1{font-size:16px;margin:0}
+#bar{padding:8px 16px;display:flex;gap:8px;align-items:center;background:#1a2130}
+#log{flex:1;overflow-y:auto;padding:12px 16px;font-size:14px;line-height:1.6}
+#log div{margin:2px 0;padding:4px 8px;border-radius:4px;background:#232c3f;white-space:pre-wrap}
+#in{display:flex;gap:8px;padding:10px 16px;background:#1a2130}
+textarea{flex:1;height:64px;resize:none;background:#232c3f;color:#dfe6f2;border:1px solid #35405c;border-radius:6px;padding:8px;font-family:inherit}
+button{background:#3b6ea5;color:#fff;border:0;border-radius:6px;padding:8px 18px;cursor:pointer}
+input{background:#232c3f;color:#dfe6f2;border:1px solid #35405c;border-radius:6px;padding:6px 8px;font-family:inherit}
+#st{color:#8fd3a7}</style></head><body>
+<header><h1>CS2 MCP 助手（浏览器聊天 · 支持中文输入）</h1></header>
+<div id="bar">会话 ID <input id="sid" size="24"><button id="conn">连接</button><span id="st">未连接</span></div>
+<div id="log"></div>
+<div id="in"><textarea id="msg" placeholder="输入中文消息，Enter 发送，Shift+Enter 换行"></textarea><button id="send">发送</button></div>
+<script>
+const log=document.getElementById('log'),sid=document.getElementById('sid'),st=document.getElementById('st'),msg=document.getElementById('msg');
+let es=null;
+function append(t){const p=document.createElement('div');p.textContent=t;log.appendChild(p);log.scrollTop=log.scrollHeight;}
+document.getElementById('conn').onclick=()=>{if(es)es.close();es=new EventSource('/events?sessionId='+encodeURIComponent(sid.value));
+ es.onopen=()=>st.textContent='已连接 · '+sid.value;
+ es.onmessage=e=>{try{const d=JSON.parse(e.data);append('['+(d.type||'event')+'] '+(d.text||d.error||d.message||d.tool||''));}catch{}};
+ es.onerror=()=>st.textContent='连接断开';};
+document.getElementById('send').onclick=async()=>{const message=msg.value.trim();if(!message)return;
+ try{const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:sid.value,message})});const j=await r.json();
+ if(j.error)append('[错误] '+j.error);else append('[我] '+message+(j.operationId?'（操作 '+j.operationId.slice(0,8)+'…）':''));}catch(err){append('[错误] '+err)}
+ msg.value='';};
+msg.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();document.getElementById('send').onclick();}});
+</script></body></html>`;
+   res.writeHead(200, {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+   return res.end(html);
+ }
  if (req.method === 'GET' && req.url.split('?')[0] === '/logs') {
    const params = new URL(req.url, 'http://localhost').searchParams;
    const [chat, jobs, tools] = await Promise.all(['chat','job','mcp-tools'].map(readLogs));
