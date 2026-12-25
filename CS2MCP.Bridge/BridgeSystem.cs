@@ -86,16 +86,10 @@ namespace CS2MCP
         {
             CloseChat();
             base.OnGameLoadingComplete(purpose, mode);
+            string chatEnv = Environment.GetEnvironmentVariable("CS2_CHAT_UI");
             bool flagFile = ChatUiFlagFileExists();
-            Mod.Log.Info($"chat ui: mode={mode} purpose={purpose} CS2_CHAT_UI={Environment.GetEnvironmentVariable("CS2_CHAT_UI")} flagFile={flagFile}");
-            if (mode == GameMode.Game &&
-                (Environment.GetEnvironmentVariable("CS2_CHAT_UI") == "true" || flagFile))
-            {
-                var host = new UnityEngine.GameObject("CS2MCP.ChatWindow");
-                chatWindow = host.AddComponent<ChatWindow>();
-                chatWindow.Bridge = this;
-                Mod.Log.Info("chat ui: ChatWindow component created");
-            }
+            m_ChatUiAllowed = mode == GameMode.Game;
+            Mod.Log.Info($"chat ui: mode={mode} purpose={purpose} CS2_CHAT_UI={chatEnv} flagFile={flagFile}");
             m_FrameIndexAtLoad = m_SimulationSystem.frameIndex;
             SimulationHasTickedSinceLoad = false;
         }
@@ -132,6 +126,7 @@ namespace CS2MCP
         protected override void OnUpdate()
         {
             Chat?.Update();
+            UpdateChatUi();
             if (!SimulationHasTickedSinceLoad && m_SimulationSystem.frameIndex != m_FrameIndexAtLoad)
             {
                 SimulationHasTickedSinceLoad = true;
@@ -184,6 +179,38 @@ namespace CS2MCP
 
         public ChatPanel Chat { get; private set; }
         private ChatWindow chatWindow;
+        private float m_ChatUiCheckTimer;
+        private bool m_ChatUiAllowed;
+        private bool m_ChatUiActive;
+
+        /// <summary>
+        /// Create or destroy the chat window as the flag file / environment changes,
+        /// so toggling it never needs a game restart.
+        /// </summary>
+        private void UpdateChatUi()
+        {
+            m_ChatUiCheckTimer -= UnityEngine.Time.unscaledDeltaTime;
+            if (m_ChatUiCheckTimer > 0f) return;
+            m_ChatUiCheckTimer = 2f;
+            bool wanted = m_ChatUiAllowed &&
+                (Environment.GetEnvironmentVariable("CS2_CHAT_UI") == "true" || ChatUiFlagFileExists());
+            if (wanted && chatWindow == null)
+            {
+                var host = new UnityEngine.GameObject("CS2MCP.ChatWindow");
+                chatWindow = host.AddComponent<ChatWindow>();
+                chatWindow.Bridge = this;
+                m_ChatUiActive = true;
+                Mod.Log.Info("chat ui: ChatWindow created (dynamic)");
+            }
+            else if (!wanted && chatWindow != null)
+            {
+                UnityEngine.Object.Destroy(chatWindow.gameObject);
+                chatWindow = null;
+                m_ChatUiActive = false;
+                Mod.Log.Info("chat ui: ChatWindow removed (dynamic)");
+            }
+        }
+
         internal string CurrentCityName => m_Handlers.CurrentCityName;
 
         public ChatPanel OpenChat()
