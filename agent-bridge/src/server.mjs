@@ -156,12 +156,26 @@ const server=http.createServer(async(req,res)=>{try{
    if (!active?.child || active.operationId !== operationId)
      return send(res,409,{error:'Inactive operation'});
    const base = join(logDir,id);
-   const ticket = JSON.parse(await readFile(base + '.pending','utf8'));
-   if (ticket.operationId !== operationId || ticket.expires <= Date.now() ||
+   let ticket;
+   try {
+     ticket = JSON.parse(await readFile(base + '.pending','utf8'));
+   } catch (error) {
+     if (error.code === 'ENOENT' || error instanceof SyntaxError)
+       return send(res,409,{error:'Approval unavailable'});
+     throw error;
+   }
+   if (!ticket || !Number.isFinite(ticket.expires) || typeof ticket.path !== 'string' ||
+       ticket.operationId !== operationId || ticket.expires <= Date.now() ||
        running.get(sessionId) !== active)
      return send(res,409,{error:'Expired or mismatched approval'});
-   if (decision !== 'request')
-     await rename(base + '.pending', base + (decision === 'approve' ? '.approved' : '.rejected'));
+   if (decision !== 'request') {
+     try {
+       await rename(base + '.pending', base + (decision === 'approve' ? '.approved' : '.rejected'));
+     } catch (error) {
+       if (error.code === 'ENOENT') return send(res,409,{error:'Approval already handled'});
+       throw error;
+     }
+   }
    const event = {type:decision === 'request' ? 'approval_required' : 'approval_decided',
      sessionId,operationId,id,decision,path:ticket.path,expires:ticket.expires};
    publish(sessionId,event);

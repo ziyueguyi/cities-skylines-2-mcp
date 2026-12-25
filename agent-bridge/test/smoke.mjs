@@ -159,6 +159,10 @@ try {
   assert.equal((await send('approval',{...ticket,operationId:first.operationId,decision:'approve'})).status,409);
   assert.equal((await send('approval',{...ticket,decision:'request'})).status,200);
   assert.equal((await send('approval',{...ticket,decision:'reject'})).status,200);
+  assert.equal((await send('approval',{...ticket,decision:'approve'})).status,409);
+  const expired = {...ticket,id:(await import('node:crypto')).randomUUID(),expires:Date.now()-1};
+  await fs.writeFile(join(process.env.CS2_AGENT_LOG_DIR,expired.id+'.pending'),JSON.stringify(expired));
+  assert.equal((await send('approval',{...expired,decision:'approve'})).status,409);
   assert.equal(JSON.parse(await fs.readFile(base+'.rejected','utf8')).operationId,next.operationId);
   assert.equal((await send('stop',{})).status,202);
   const restored = await fetch('http://127.0.0.1:8652/logs?operationId='+next.operationId,{
