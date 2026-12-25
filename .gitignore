@@ -7,3 +7,10 @@
 # OS
 Thumbs.db
 .DS_Store
+mcp-server/.npm-cache/
+**/logs/*.jsonl
+**/logs/*.pending
+**/logs/*.approved
+**/logs/*.rejected
+**/logs/*.used
+**/logs/*.denied

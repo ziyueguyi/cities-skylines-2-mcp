@@ -452,6 +452,16 @@ namespace CS2MCP
             var flags = new List<string>();
             if (EntityManager.HasComponent<Game.Buildings.Building>(entity)) flags.Add("building");
             if (EntityManager.HasComponent<Game.Net.Edge>(entity)) flags.Add("roadSegment");
+            if (EntityManager.HasComponent<Game.Net.Curve>(entity))
+            {
+                var curve = EntityManager.GetComponentData<Game.Net.Curve>(entity).m_Bezier;
+                result["controlPoints"] = new[] {
+                    new { x = curve.a.x, z = curve.a.z },
+                    new { x = curve.b.x, z = curve.b.z },
+                    new { x = curve.c.x, z = curve.c.z },
+                    new { x = curve.d.x, z = curve.d.z }
+                };
+            }
             if (EntityManager.HasComponent<Game.Buildings.Abandoned>(entity)) flags.Add("abandoned");
             if (EntityManager.HasComponent<Game.Buildings.Condemned>(entity)) flags.Add("condemned");
             if (EntityManager.HasComponent<Game.Common.Destroyed>(entity)) flags.Add("destroyed");

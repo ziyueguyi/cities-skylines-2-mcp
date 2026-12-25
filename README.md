@@ -96,7 +96,11 @@ claude mcp add cs2 -- node <仓库路径>\mcp-server\dist\index.js
 
 启动游戏、读取存档，然后问 Claude："看看我的城市财政状况"、"在河边划一片住宅区"、"修一条路把工业区接上高速"。
 
-## 工具总览（106 个）
+## 外部 Agent 与离线规划
+
+[Agent Bridge 配置与排查](agent-bridge/README.md)包含 Codex、WorkBuddy、只读模式、审批、备份、选区和日志说明。WorkBuddy 需要外部适配器。`cs2_plan_roads` 可离线预览网格、环岛、匝道、螺旋路和菱形立交。实机验证事项见[交接清单](AGENT_HANDOFF.md)。
+
+## 工具总览
 
 **状态与画面**
 
@@ -243,7 +247,7 @@ claude mcp add cs2 -- node <仓库路径>\mcp-server\dist\index.js
 
 ## 已知限制 / 路线图
 
-- 地形改造尚未实现
+- 地形编辑使用 `cs2_terrain_edit`，默认仅预览。正式施工前请先存档。
 - 公共交通：可放置路边公交/有轨电车站；火车/地铁站是车站建筑（用 `cs2_place_building` 放置），须用轨道连通。只有存在同类型车库且模拟在运行时，线路才会有车辆
 - 匝道只能接在路段端点（节点），尚不支持路中段平滑汇入
 - 截图为游戏当前渲染画面：道路类工具面板开启时游戏会以白色轮廓模式渲染

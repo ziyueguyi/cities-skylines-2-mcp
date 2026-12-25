@@ -418,6 +418,9 @@ namespace CS2MCP
             }
 
             BridgeTransitToolSystem tool = World.GetOrCreateSystemManaged<BridgeTransitToolSystem>();
+            if (request.Query.TryGetValue("stayInsidePolygon", out string stopPolygon) &&
+                !WithinSelection(controlPoint.m_Position.xz, 16f, stopPolygon))
+                return BridgeResponse.Error(403, "Stay inside: snapped stop outside selection");
             if (!tool.TryQueueStop(prefabEntity, prefab, typeName, controlPoint, request))
             {
                 return BridgeResponse.Error(409, "another transit operation is in progress, retry shortly");
@@ -578,6 +581,10 @@ namespace CS2MCP
                 {
                     return BridgeResponse.Error(400, $"stop #{i + 1} ('{items[i].Trim()}'): {why}");
                 }
+                if (request.Query.TryGetValue("stayInsidePolygon", out string linePolygon) &&
+                    (!EntityManager.HasComponent<Transform>(stop) ||
+                    !WithinSelection(EntityManager.GetComponentData<Transform>(stop).m_Position.xz, 1f, linePolygon)))
+                    return BridgeResponse.Error(403, "Stay inside: resolved stop outside selection");
                 stops.Add(stop);
             }
             // An explicit trailing repeat of the first stop is the loop closure, which is implied.

@@ -84,7 +84,14 @@ namespace CS2MCP
         [Preserve]
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
+            CloseChat();
             base.OnGameLoadingComplete(purpose, mode);
+            if (mode == GameMode.Game && Environment.GetEnvironmentVariable("CS2_CHAT_UI") == "true")
+            {
+                var host = new UnityEngine.GameObject("CS2MCP.ChatWindow");
+                chatWindow = host.AddComponent<ChatWindow>();
+                chatWindow.Bridge = this;
+            }
             m_FrameIndexAtLoad = m_SimulationSystem.frameIndex;
             SimulationHasTickedSinceLoad = false;
         }
@@ -92,6 +99,7 @@ namespace CS2MCP
         [Preserve]
         protected override void OnUpdate()
         {
+            Chat?.Update();
             if (!SimulationHasTickedSinceLoad && m_SimulationSystem.frameIndex != m_FrameIndexAtLoad)
             {
                 SimulationHasTickedSinceLoad = true;
@@ -142,8 +150,27 @@ namespace CS2MCP
             }
         }
 
+        public ChatPanel Chat { get; private set; }
+        private ChatWindow chatWindow;
+        internal string CurrentCityName => m_Handlers.CurrentCityName;
+
+        public ChatPanel OpenChat()
+        {
+            if (Chat == null) Chat = new ChatPanel();
+            return Chat;
+        }
+
+        public void CloseChat()
+        {
+            if (chatWindow != null) UnityEngine.Object.Destroy(chatWindow.gameObject);
+            chatWindow = null;
+            Chat?.Dispose();
+            Chat = null;
+        }
+
         public void StopServer()
         {
+            CloseChat();
             m_Server?.Stop();
             m_Server = null;
         }

@@ -5,11 +5,30 @@ import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
-async function openBridge(t) {
+async function openBridge(t, env = {}) {
   const requests = [];
   const server = http.createServer((request, response) => {
     requests.push({ method: request.method, url: new URL(request.url, "http://localhost") });
     response.writeHead(200, { "Content-Type": "application/json" });
+    if (request.url.startsWith("/build/road/connect?") && request.url.includes("prefab=SnapTest")) {
+      const z = request.url.includes("z1=51") ? 51 : 99;
+      response.end(JSON.stringify({dryRun:true, controlPoints:[20,40,60,80].map(x => ({x,z}))}));
+      return;
+    }
+    if (request.url.startsWith("/prefabs/info?name=SnapTest")) {
+      response.end(JSON.stringify({network:{width:16}}));
+      return;
+    }
+    if (request.url.startsWith("/entity/inspect?")) {
+      response.end(JSON.stringify({ entity: {index: 42, version: 3}, flags: ["building"],
+        prefab: "House", position: {x: 50, z: 50} }));
+      return;
+    }
+    if (request.url.startsWith("/prefabs/info?name=House")) {
+      response.end(JSON.stringify({ building: {lotMeters:{width:16,depth:16}},
+        geometry:{boundsMin:{x:-8,z:-8},boundsMax:{x:8,z:8}} }));
+      return;
+    }
     response.end(JSON.stringify({ zoned: true }));
   });
   await new Promise((resolve, reject) => {
@@ -20,7 +39,7 @@ async function openBridge(t) {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [fileURLToPath(new URL("../dist/index.js", import.meta.url))],
-    env: { ...process.env, CS2_BRIDGE_URL: `http://127.0.0.1:${server.address().port}` },
+    env: { ...process.env, ...env, CS2_BRIDGE_URL: `http://127.0.0.1:${server.address().port}` },
     stderr: "pipe",
   });
   const client = new Client({ name: "regression-tests", version: "1.0.0" });
@@ -28,6 +47,173 @@ async function openBridge(t) {
   await client.connect(transport);
   return { client, requests };
 }
+
+test("readonly blocks mutations before HTTP but permits reads and explicit previews", async (t) => {
+  const {client,requests} = await openBridge(t, {CS2_MODE:"readonly"});
+  const call = (name, args = {}) => client.callTool({name,arguments:args});
+  for (const [name,args] of [
+    ["cs2_save_game",{}], ["cs2_demolish",{index:42,version:3}],
+    ["cs2_terrain_edit",{x:0,z:0,dryRun:false}],
+    ["cs2_place_transit_stop",{type:"bus",x:10,z:20}],
+    ["cs2_zone_area",{zone:"None",x:0,z:0,radius:32}]
+  ]) {
+    const response = await call(name,args);
+    assert.equal(response.isError,true);
+    assert.match(response.content[0].text,/Read-only mode/);
+  }
+  assert.equal(requests.length,0);
+  assert.ok(!(await call("cs2_ping")).isError);
+  assert.ok(!(await call("cs2_terrain_edit",{x:0,z:0,dryRun:true})).isError);
+  assert.deepEqual(requests.map(r => r.method),["GET","POST"]);
+  assert.equal(requests[1].url.searchParams.get("dryRun"),"true");
+});
+
+test("concurrent tool logs link each request to its own call", async (t) => {
+  const fs = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const dir = await fs.mkdtemp(join((await import("node:os")).tmpdir(), "cs2-log-"));
+  const { client } = await openBridge(t, {CS2_TOOL_LOG_DIR:dir, CS2_OPERATION_ID:"log-test"});
+  await Promise.all(["cs2_ping","cs2_game_state"].map(name => client.callTool({name,arguments:{}})));
+  const rows = (await fs.readFile(join(dir,"mcp-tools.jsonl"),"utf8")).trim().split("\n").map(JSON.parse);
+  assert.equal(rows.length,4);
+  for (const row of rows.filter(r => r.kind === "tool")) {
+    const request = rows.find(r => r.kind === "http" && r.callId === row.callId);
+    assert.equal(request.tool,row.tool);
+    assert.equal(request.route,row.tool === "cs2_ping" ? "/ping" : "/state");
+    assert.equal(row.operationId,"log-test");
+  }
+  assert.equal(new Set(rows.map(r => r.callId)).size,2);
+});
+
+test("transit requests carry the selection for game-side stop resolution", async (t) => {
+  const polygon = [{x:0,z:0},{x:100,z:0},{x:100,z:100},{x:0,z:100}];
+  const {client,requests} = await openBridge(t, {CS2_SELECTION:JSON.stringify({stayInside:true,polygon})});
+  const stop = await client.callTool({name:"cs2_place_transit_stop",arguments:{type:"bus",x:50,z:50}});
+  const line = await client.callTool({name:"cs2_create_transit_line",arguments:{
+    type:"bus",stops:[{x:30,z:30},{x:70,z:70}]
+  }});
+  assert.ok(!stop.isError && !line.isError);
+  assert.equal(requests.length,2);
+  for (const request of requests)
+    assert.deepEqual(JSON.parse(request.url.searchParams.get("stayInsidePolygon")),polygon);
+});
+
+test("snapped road outside selection only sends preview and prefab lookup", async (t) => {
+  const selection = {stayInside:true, polygon:[{x:0,z:0},{x:100,z:0},{x:100,z:100},{x:0,z:100}]};
+  const {client,requests} = await openBridge(t, {CS2_SELECTION:JSON.stringify(selection),CS2_ROAD_MARGIN:"8"});
+  const result = await client.callTool({name:"cs2_connect_road",arguments:{
+    prefab:"SnapTest",x1:20,z1:50,x2:80,z2:50,snap:4
+  }});
+  assert.equal(result.isError,true);
+  assert.equal(requests.length,2);
+  assert.equal(requests[0].url.searchParams.get("dryRun"),"true");
+  assert.equal(requests[1].method,"GET");
+  const inside = await client.callTool({name:"cs2_connect_road",arguments:{
+    prefab:"SnapTest",x1:20,z1:51,x2:80,z2:51,snap:4
+  }});
+  assert.ok(!inside.isError);
+  assert.equal(requests.length,5);
+  assert.deepEqual(JSON.parse(requests[4].url.searchParams.get("stayInsidePolygon")), selection.polygon);
+});
+
+test("selected demolition validates entity version and footprint before POST", async (t) => {
+  const selection = {stayInside:true, entities:["42:3","42:4"],
+    polygon:[{x:0,z:0},{x:100,z:0},{x:100,z:100},{x:0,z:100}]};
+  const {client, requests} = await openBridge(t, {CS2_SELECTION:JSON.stringify(selection)});
+  const remove = version => client.callTool({name:"cs2_demolish", arguments:{index:42,version}});
+  assert.equal((await remove(2)).isError, true);
+  assert.equal(requests.length, 0);
+  assert.equal((await remove(4)).isError, true);
+  assert.equal(requests.length, 1);
+  assert.ok(!(await remove(3)).isError);
+  assert.deepEqual(requests.map(r => r.method), ["GET","GET","GET","POST"]);
+});
+
+test("road previews flag steep ramps and overlapping elevations", async (t) => {
+  const {client,requests} = await openBridge(t);
+  const plan = async (kind,rise) => {
+    const result = await client.callTool({name:"cs2_plan_roads", arguments:{kind,x:0,z:0,radius:20,rise}});
+    return JSON.parse(result.content[0].text);
+  };
+  const ramp = await plan("ramp",20);
+  assert.ok(ramp.maxGradePercent > 10);
+  assert.ok(ramp.warnings.some(w => w.includes("grade")));
+  assert.ok(ramp.warnings.some(w => w.includes("shorter")));
+  const diamond = await plan("diamond",0);
+  assert.equal(diamond.clearance,0);
+  assert.ok(diamond.warnings.some(w => w.includes("separation")));
+  assert.equal(requests.length,0);
+});
+
+test("offline roads connect grid intersections, close rings and preserve elevation", async (t) => {
+  const { client, requests } = await openBridge(t);
+  const plan = async kind => {
+    const result = await client.callTool({ name: "cs2_plan_roads", arguments: {
+      kind, x: 100, z: 200, count: 2, radius: 60, rise: 8
+    } });
+    assert.ok(!result.isError, JSON.stringify(result));
+    const data = JSON.parse(result.content[0].text);
+    assert.equal(data.previewOnly, true);
+    return data.segments;
+  };
+  const grid = await plan("grid");
+  assert.equal(grid.length, 12);
+  assert.equal(grid.flat().filter(p => p.x === 200 && p.z === 300).length, 4);
+  for (const kind of ["roundabout", "ramp", "spiral"]) {
+    const segments = await plan(kind);
+    for (let i = 1; i < segments.length; i++)
+      assert.deepEqual(segments[i - 1][1], segments[i][0]);
+    const end = segments.at(-1)[1];
+    if (kind === "roundabout") assert.deepEqual(end, segments[0][0]);
+    else assert.equal(end.elevation, 8);
+  }
+  const diamond = await plan("diamond");
+  assert.equal(diamond.length, 16);
+  assert.deepEqual(new Set(diamond.flat().filter(p => p.x === 100 && p.z === 200)
+    .map(p => p.elevation)), new Set([0, 8]));
+  assert.equal(requests.length, 0);
+});
+
+test("construction waits for a single approval before sending the request", async (t) => {
+  const fs = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const dir = await fs.mkdtemp(join((await import("node:os")).tmpdir(), "cs2-approval-"));
+  let checkpoints = 0;
+  const checkpoint = http.createServer((req, res) => {
+    if (req.url === "/approval") {
+      res.end(JSON.stringify({accepted:true}));
+      return;
+    }
+    assert.equal(req.url, "/operations/checkpoint");
+    checkpoints++;
+    res.writeHead(503);
+    res.end(JSON.stringify({error: "Backup limit reached"}));
+  });
+  await new Promise(resolve => checkpoint.listen(0, "127.0.0.1", resolve));
+  t.after(() => checkpoint.close());
+  const { client, requests } = await openBridge(t, {
+    CS2_TOOL_LOG_DIR: dir, CS2_OPERATION_ID: "test", CS2_MODE: "construction",
+    CS2_AGENT_SESSION: "test-session", CS2_AGENT_PORT: String(checkpoint.address().port)
+  });
+  const result = client.callTool({ name: "cs2_terrain_edit", arguments: {
+    x: 10, z: 20, radius: 10, dryRun: false
+  } });
+  let pending;
+  for (let i = 0; i < 100 && !pending; i++) {
+    await new Promise(resolve => setTimeout(resolve, 50));
+    pending = (await fs.readdir(dir)).find(file => file.endsWith(".pending"));
+  }
+  assert.ok(pending);
+  assert.equal(requests.length, 0);
+  const ticket = JSON.parse(await fs.readFile(join(dir, pending), "utf8"));
+  assert.equal(ticket.operationId, "test");
+  assert.match(ticket.path, /terrain\/edit/);
+  await fs.rename(join(dir, pending), join(dir, pending.replace(".pending", ".approved")));
+  assert.equal((await result).isError, true);
+  assert.equal(checkpoints, 1);
+  assert.equal(requests.length, 0);
+  assert.ok((await fs.readdir(dir)).some(file => file.endsWith(".used")));
+});
 
 test("zoning tools validate and forward rectangle, square and overwrite options", async (t) => {
   const { client, requests } = await openBridge(t);

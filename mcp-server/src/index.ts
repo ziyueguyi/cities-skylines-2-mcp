@@ -10,10 +10,30 @@ import "dotenv/config";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { appendFile, mkdir, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { waitForSimulation } from "./simulation-wait.js";
+import { containsCircle, containsZone, containsRoad, containsBuilding, containsSegment } from "./selection.js";
 
 const BRIDGE_URL = (process.env.CS2_BRIDGE_URL ?? "http://127.0.0.1:8642").replace(/\/+$/, "");
 const BRIDGE_TOKEN = process.env.CS2MCP_TOKEN?.trim() ?? "";
+const TOOL_LOG_DIR = process.env.CS2_TOOL_LOG_DIR ?? join(process.cwd(), "logs");
+const OPERATION_ID = process.env.CS2_OPERATION_ID ?? "standalone";
+await mkdir(TOOL_LOG_DIR, { recursive: true });
+
+const callContext = new AsyncLocalStorage<{callId: string; tool: string}>();
+async function logTool(event: Record<string, unknown>) {
+  const record = { at: new Date().toISOString(), operationId: OPERATION_ID, ...event };
+  await appendFile(join(TOOL_LOG_DIR, "mcp-tools.jsonl"), JSON.stringify(record) + "\n", "utf8")
+    .catch(() => console.error("Cannot write MCP tool log"));
+}
+
+function logRequest(route: string, started: number, status: string, details: Record<string, unknown>) {
+  return logTool({ kind: "http", ...callContext.getStore(), route, status,
+    durationMs: Date.now() - started, ...details });
+}
 
 class BridgeError extends Error {}
 
@@ -28,8 +48,146 @@ function isMutatingPath(path: string): boolean {
   );
 }
 
+async function confirmMutation(path: string) {
+  const id = randomUUID();
+  const base = join(TOOL_LOG_DIR, id);
+  const expires = Date.now() + 60000;
+  await writeFile(base + ".pending", JSON.stringify({ operationId: OPERATION_ID, path, expires }), { flag: "wx" });
+  if (process.env.CS2_AGENT_SESSION) {
+    const response = await fetch(`http://127.0.0.1:${Number(process.env.CS2_AGENT_PORT || 8650)}/approval`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CS2-Agent-Token": process.env.CS2_AGENT_TOKEN || "" },
+      body: JSON.stringify({sessionId: process.env.CS2_AGENT_SESSION, operationId: OPERATION_ID, id, decision:"request"}),
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!response.ok) throw new BridgeError("Cannot request approval");
+  }
+  while (Date.now() < expires) {
+    try {
+      await rename(base + ".rejected", base + ".denied");
+      throw new BridgeError("Operation rejected");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    try {
+      await rename(base + ".approved", base + ".used");
+      if (Date.now() < expires) return;
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  throw new BridgeError("Confirmation expired");
+}
+
 async function bridgeFetch(path: string, timeoutMs: number): Promise<Response> {
   const route = path.split("?", 1)[0];
+  if (isMutatingPath(route)) {
+    const mode = process.env.CS2_MODE ?? (process.env.CS2_OPERATION_ID ? "readonly" : "construction");
+    const params = new URLSearchParams(path.split("?")[1]);
+    const preview = ["/build/terrain/edit", "/build/road/connect"].includes(route) &&
+      params.get("dryRun") === "true";
+    if (mode !== "construction" && !preview) throw new BridgeError("Read-only mode");
+    const selection = JSON.parse(process.env.CS2_SELECTION || "null");
+    if (selection?.stayInside && !preview) {
+      const point = { x: Number(params.get("x")), z: Number(params.get("z")) };
+      const radius = Number(params.get("radius") ?? 40);
+      const transit = ["/transit/stops/place", "/transit/lines/create"].includes(route);
+      if (transit) {
+        if (!Array.isArray(selection.polygon) || selection.polygon.length < 3 || selection.polygon.length > 256)
+          throw new BridgeError("Stay inside: invalid transit selection");
+        params.set("stayInsidePolygon", JSON.stringify(selection.polygon));
+        path = route + "?" + params;
+      }
+      const allowed = transit || (route === "/build/road/connect"
+        ? containsRoad(selection.polygon, params, Number(process.env.CS2_ROAD_MARGIN ?? 32) +
+          Math.max(0, Math.min(50, Number(params.get("snap") ?? 8))))
+        : route === "/build/demolish"
+        ? Array.isArray(selection.entities) && selection.entities.includes(
+          params.get("index") + ":" + params.get("version"))
+        : route === "/build/place"
+        ? containsBuilding(selection.polygon, params, await bridgeJson(
+          "/prefabs/info?name=" + encodeURIComponent(params.get("prefab") ?? "")
+        ) as Parameters<typeof containsBuilding>[2])
+        : route === "/build/road"
+        ? containsRoad(selection.polygon, params, Number(process.env.CS2_ROAD_MARGIN ?? 32))
+        : route === "/build/zone"
+        ? containsZone(selection.polygon, params)
+        : route === "/build/terrain/edit" && params.has("x") && params.has("z") &&
+          radius >= 8 && radius <= 200 && containsCircle(selection.polygon, point, radius));
+      if (!allowed)
+        throw new BridgeError("Stay inside: operation outside selection or footprint unknown");
+    }
+    if (!preview && (process.env.CS2_OPERATION_ID || process.env.CS2_REQUIRE_CONFIRM === "true") &&
+        (route.startsWith("/build/") || route.startsWith("/game/") || route.includes("delete") ||
+         route === "/city/tiles/buy" || route.startsWith("/transit/"))) {
+      await confirmMutation(path);
+      if (process.env.CS2_AGENT_SESSION && (route === "/build/demolish" ||
+          route === "/build/terrain/edit" || route.includes("delete") ||
+          route.includes("replace") || route === "/game/load" || route === "/game/new" ||
+          (route === "/build/zone" && params.get("zone") === "None"))) {
+        const port = Number(process.env.CS2_AGENT_PORT || 8650);
+        const checkpoint = await fetch(`http://127.0.0.1:${port}/operations/checkpoint`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json",
+            "X-CS2-Agent-Token": process.env.CS2_AGENT_TOKEN || "" },
+          body: JSON.stringify({ sessionId: process.env.CS2_AGENT_SESSION, operationId: OPERATION_ID, route }),
+          signal: AbortSignal.timeout(90000)
+        });
+        const backup = await checkpoint.json();
+        if (!checkpoint.ok || (!backup.ok && backup.enabled !== false))
+          throw new BridgeError(backup.error || "Checkpoint failed");
+      }
+    }
+    if (selection?.stayInside && route === "/build/road/connect" && !preview) {
+      const probe = new URLSearchParams(params);
+      probe.set("dryRun", "true");
+      const snapped = await bridgeJson(route + "?" + probe) as {
+        dryRun: boolean; controlPoints: {x:number; z:number}[];
+      };
+      const info = await bridgeJson("/prefabs/info?name=" +
+        encodeURIComponent(params.get("prefab") ?? "")) as {network?: {width:number}};
+      if (snapped.dryRun !== true ||
+          !containsSegment(selection.polygon, snapped.controlPoints, info.network?.width ?? NaN))
+        throw new BridgeError("Stay inside: snapped road outside selection or unknown geometry");
+      params.set("stayInsidePolygon", JSON.stringify(selection.polygon));
+      path = route + "?" + params;
+    }
+    if (selection?.stayInside && route === "/build/demolish") {
+      const target = await bridgeJson("/entity/inspect?" + params) as {
+        entity?: { index: number; version: number };
+        flags?: string[]; prefab?: string; position?: { x: number; z: number };
+        controlPoints: {x:number; z:number}[];
+      };
+      if (!target.prefab || !target.flags ||
+          target.flags.includes("hasOwner") || target.flags.includes("destroyed") ||
+          String(target.entity?.index) !== params.get("index") ||
+          String(target.entity?.version) !== params.get("version"))
+        throw new BridgeError("Stay inside: unsupported or stale demolition target");
+      const info = await bridgeJson("/prefabs/info?name=" + encodeURIComponent(target.prefab));
+      const allowed = target.flags.includes("roadSegment")
+        ? containsSegment(selection.polygon, target.controlPoints,
+          (info as {network?: {width:number}}).network?.width ?? NaN)
+        : target.flags.includes("building") && target.position && containsBuilding(selection.polygon,
+          new URLSearchParams({x:String(target.position.x), z:String(target.position.z)}),
+          info as Parameters<typeof containsBuilding>[2]);
+      if (!allowed)
+        throw new BridgeError("Stay inside: demolition footprint outside selection");
+    }
+  }
+  if (isMutatingPath(route) && process.env.CS2_AGENT_SESSION) {
+    const port = Number(process.env.CS2_AGENT_PORT || 8650);
+    const check = await fetch(`http://127.0.0.1:${port}/operations/active`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json",
+        "X-CS2-Agent-Token": process.env.CS2_AGENT_TOKEN || "" },
+      body: JSON.stringify({ sessionId: process.env.CS2_AGENT_SESSION, operationId: OPERATION_ID }),
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!check.ok || (await check.json()).active !== true)
+      throw new BridgeError("Operation stopped or superseded");
+  }
   try {
     return await fetch(`${BRIDGE_URL}${path}`, {
       method: isMutatingPath(route) ? "POST" : "GET",
@@ -45,7 +203,15 @@ async function bridgeFetch(path: string, timeoutMs: number): Promise<Response> {
 }
 
 async function bridgeJson(path: string, timeoutMs = 12_000): Promise<unknown> {
-  const res = await bridgeFetch(path, timeoutMs);
+  const started = Date.now();
+  const route = path.split("?", 1)[0];
+  let res: Response;
+  try {
+    res = await bridgeFetch(path, timeoutMs);
+  } catch (error) {
+    await logRequest(route, started, "failed", { error: String(error) });
+    throw error;
+  }
   const text = await res.text();
   let payload: unknown;
   try {
@@ -55,8 +221,10 @@ async function bridgeJson(path: string, timeoutMs = 12_000): Promise<unknown> {
   }
   if (!res.ok) {
     const message = (payload as { error?: string })?.error ?? `bridge returned HTTP ${res.status}`;
+    await logRequest(route, started, "failed", { httpStatus: res.status, error: String(message) });
     throw new BridgeError(String(message));
   }
+  await logRequest(route, started, "success", { httpStatus: res.status });
   return payload;
 }
 
@@ -70,6 +238,27 @@ function errorResult(err: unknown) {
 }
 
 const server = new McpServer({ name: "cs2-mcp", version: "0.9.1" });
+const register = server.registerTool.bind(server);
+server.registerTool = ((name: string, config: unknown, handler: Function) =>
+  Reflect.apply(register, server, [name, config, async (...args: unknown[]) => {
+    const started = Date.now();
+    const callId = randomUUID();
+    let error: string | undefined;
+    try {
+      const result = await callContext.run({callId, tool: name}, () => handler(...args));
+      if (result.isError) error = result.content?.[0]?.text || "Tool failed";
+      return result;
+    } catch (cause) {
+      error = String(cause);
+      throw cause;
+    } finally {
+      await logTool({
+        kind: "tool", callId, tool: name, arguments: args.length > 1 ? args[0] : {},
+        startedAt: new Date(started).toISOString(), durationMs: Date.now() - started,
+        status: error ? "failed" : "success", error
+      }).catch(() => console.error("Cannot write MCP tool log"));
+    }
+  }])) as typeof server.registerTool;
 
 server.registerTool(
   "cs2_ping",
@@ -2600,6 +2789,69 @@ server.registerTool(
     catch (err) { return errorResult(err); }
   },
 );
+
+server.registerTool("cs2_plan_roads", {
+  description: "Offline road centerlines in metres. Grid starts at a corner. Roundabout, ramp, spiral and diamond interchange use a center and radius. Rise is relative elevation.",
+  inputSchema: {
+    kind: z.enum(["grid", "roundabout", "ramp", "spiral", "diamond"]),
+    x: z.number().finite(), z: z.number().finite(),
+    radius: z.number().min(20).max(500).default(60),
+    spacing: z.number().min(20).max(500).default(100),
+    count: z.number().int().min(1).max(20).default(4),
+    rise: z.number().min(-20).max(20).default(6),
+    maxGradePercent: z.number().positive().max(100).default(10),
+    minClearance: z.number().min(0).max(20).default(5),
+  }
+}, async ({ kind, x, z, radius, spacing, count, rise, maxGradePercent, minClearance }) => {
+  const point = (dx: number, dz: number, elevation = 0) =>
+    ({ x: x + dx, z: z + dz, elevation });
+  const segments = [];
+  if (kind === "grid") {
+    for (let i = 0; i <= count; i++) {
+      for (let j = 0; j < count; j++) {
+        const a = i * spacing, b = j * spacing;
+        segments.push([point(a, b), point(a, b + spacing)]);
+        segments.push([point(b, a), point(b + spacing, a)]);
+      }
+    }
+  } else if (kind === "diamond") {
+    // The two main roads cross at different elevations. Split at ramp junctions.
+    const r = radius;
+    for (const side of [-1, 1]) {
+      const a = point(side * r, 0);
+      const b = point(0, side * r, rise);
+      segments.push([point(side * 2 * r, 0), a], [a, point(0, 0)]);
+      segments.push([point(0, side * 2 * r, rise), b], [b, point(0, 0, rise)]);
+      for (const direction of [-1, 1]) {
+        segments.push([a, point(side * r / 2, direction * r / 2, rise / 2)],
+          [point(side * r / 2, direction * r / 2, rise / 2), point(0, direction * r, rise)]);
+      }
+    }
+  } else {
+    const steps = kind === "ramp" ? 4 : 16;
+    const points = Array.from({ length: steps + 1 }, (_, i) => {
+      const angle = i * Math.PI / 8;
+      return point(radius * Math.cos(angle), radius * Math.sin(angle),
+        kind === "roundabout" ? 0 : rise * i / steps);
+    });
+    if (kind === "roundabout") points[steps] = points[0];
+    for (let i = 0; i < steps; i++) segments.push([points[i], points[i + 1]]);
+  }
+  const warnings: string[] = [];
+  const grades = segments.map(([a,b], index) => {
+    const distance = Math.hypot(a.x - b.x, a.z - b.z);
+    if (distance < 8) warnings.push(`Segment ${index} is shorter than 8 m`);
+    const grade = distance > 0 ? 100 * Math.abs(a.elevation - b.elevation) / distance : Infinity;
+    if (grade > maxGradePercent) warnings.push(`Segment ${index} exceeds ${maxGradePercent}% grade`);
+    return grade;
+  });
+  const clearance = kind === "diamond" || kind === "spiral" ? Math.abs(rise) : null;
+  if (clearance !== null && (clearance === 0 || clearance < minClearance))
+    warnings.push("Overlapping centerlines have insufficient vertical separation");
+  return jsonResult({ kind, segments, previewOnly: true, warnings,
+    maxGradePercent: Math.max(...grades), clearance, gradeLimitPercent: maxGradePercent,
+    minClearance, basis: "Relative centerline elevations only; terrain and road thickness excluded" });
+});
 
 const transport = new StdioServerTransport();
 await server.connect(transport);

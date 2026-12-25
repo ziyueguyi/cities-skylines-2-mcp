@@ -94,7 +94,11 @@ claude mcp add cs2 -- node <repo-path>\mcp-server\dist\index.js
 
 Start the game, load a save, then ask Claude: "How are my city's finances?", "Zone a residential area by the river", "Build a road connecting the industrial area to the highway".
 
-## Tool Reference (106 tools)
+## External Agents and offline planning
+
+See the [Agent Bridge guide](agent-bridge/README.md) for Codex and WorkBuddy setup, read-only mode, approvals, backups, selection limits and logs. WorkBuddy requires an external adapter. `cs2_plan_roads` previews grids, roundabouts, ramps, spirals and diamond interchanges. See [handoff notes](AGENT_HANDOFF.md) for pending game checks.
+
+## Tool Reference
 
 **State & view**
 
@@ -243,7 +247,7 @@ Regression checks: `cd mcp-server && npm test`; from the repository root,
 
 ## Known Limitations / Roadmap
 
-- Terraforming is not implemented yet
+- Terrain editing uses `cs2_terrain_edit` with preview enabled by default. Save before applying changes.
 - Transit: stops can be placed for bus/tram (roadside); train/metro stops are station buildings (place with `cs2_place_building`) that must be connected by tracks. Lines only get vehicles when a depot of the same type exists and the simulation runs
 - Ramps can only connect at segment endpoints (nodes); mid-segment smooth merges are not supported yet
 - Screenshots capture the game's current rendering: with a road-tool panel open the game renders roads in white outline mode

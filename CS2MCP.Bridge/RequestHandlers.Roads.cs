@@ -104,11 +104,23 @@ namespace CS2MCP
                 {
                     dryRun = true,
                     prefab = prefab.name,
+                    controlPoints = new[] {
+                        new { x = bezier.a.x, z = bezier.a.z },
+                        new { x = bezier.b.x, z = bezier.b.z },
+                        new { x = bezier.c.x, z = bezier.c.z },
+                        new { x = bezier.d.x, z = bezier.d.z }
+                    },
                     start = new { x = start.Position.x, y = start.Position.y, z = start.Position.z },
                     end = new { x = end.Position.x, y = end.Position.y, z = end.Position.z },
                     length,
                     note = "snapping preview only; nothing was built; game collision validation runs when applied",
                 });
+            }
+            if (request.Query.TryGetValue("stayInsidePolygon", out string polygon))
+            {
+                if (!EntityManager.HasComponent<NetGeometryData>(prefabEntity) ||
+                    !RoadWithinSelection(bezier, EntityManager.GetComponentData<NetGeometryData>(prefabEntity).m_DefaultWidth, polygon))
+                    return BridgeResponse.Error(403, "Stay inside: actual snapped curve exceeds selection");
             }
             if (TransitToolsBusy(out error))
             {

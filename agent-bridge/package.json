@@ -1,0 +1,12 @@
+{
+  "name": "cs2-agent-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node test/smoke.mjs",
+    "test:codex": "node test/codex.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

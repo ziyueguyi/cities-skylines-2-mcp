@@ -79,6 +79,10 @@
       <HintPath>$(ManagedDLLPath)\UnityEngine.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(ManagedDLLPath)\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(ManagedDLLPath)\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>

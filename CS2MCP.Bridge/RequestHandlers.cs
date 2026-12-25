@@ -17,6 +17,7 @@ namespace CS2MCP
     /// </summary>
     public sealed partial class RequestHandlers
     {
+        internal string CurrentCityName => World.GetOrCreateSystemManaged<CityConfigurationSystem>().cityName;
         private readonly BridgeSystem m_System;
 
         public RequestHandlers(BridgeSystem system)

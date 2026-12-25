@@ -94,7 +94,11 @@ claude mcp add cs2 -- node <仓库路径>\mcp-server\dist\index.js
 
 启动游戏、读取存档，然后问 Claude："看看我的城市财政状况"、"在河边划一片住宅区"、"修一条路把工业区接上高速"。
 
-## 工具总览（106 个）
+## 外部 Agent 与离线规划
+
+[Agent Bridge 配置与排查](agent-bridge/README.md)包含 Codex、WorkBuddy、只读模式、审批、备份、选区和日志说明。WorkBuddy 需要外部适配器。`cs2_plan_roads` 可离线预览网格、环岛、匝道、螺旋路和菱形立交。实机验证事项见[交接清单](AGENT_HANDOFF.md)。
+
+## 工具总览
 
 **状态与画面**
 
@@ -213,6 +217,8 @@ claude mcp add cs2 -- node <仓库路径>\mcp-server\dist\index.js
 
 ## 高级诊断与全图规划工具（13 个）
 
+`cs2_plan_roads` 支持离线预览网格、环岛、匝道、螺旋路和菱形立交。返回分段坐标、最大坡度、重叠中心线高差和告警。默认坡度阈值 10%，最低高差 5 米，可用 `maxGradePercent` 和 `minClearance` 调整。计算基于相对高程，未计入地形和桥面厚度。
+
 | 工具 | 说明 |
 |---|---|
 | `cs2_fence_diagnostics` | 建围栏前检查沿线坡度与附近建筑，给出可否放置的诊断与建议 |
@@ -239,7 +245,7 @@ claude mcp add cs2 -- node <仓库路径>\mcp-server\dist\index.js
 
 ## 已知限制 / 路线图
 
-- 地形改造尚未实现
+- 地形改造已支持 `cs2_terrain_edit`：抬高/降低（Shift）、平整（Level）、柔化（Soften）、放坡（Slope），默认 `dryRun=true`；正式施工前建议先调用 `cs2_save_game`。
 - 公共交通：可放置路边公交/有轨电车站；火车/地铁站是车站建筑（用 `cs2_place_building` 放置），须用轨道连通。只有存在同类型车库且模拟在运行时，线路才会有车辆
 - 匝道只能接在路段端点（节点），尚不支持路中段平滑汇入
 - 截图为游戏当前渲染画面：道路类工具面板开启时游戏会以白色轮廓模式渲染
