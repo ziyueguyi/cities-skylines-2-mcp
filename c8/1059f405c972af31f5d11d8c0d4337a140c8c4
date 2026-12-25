@@ -1,0 +1,19 @@
+AGENT_HANDOFF.md
+  s_ed8614d1a2d288::t_ad383b8b6b979a 12,16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c81059f405c972af31f5d11d8c0d4337a140c8c4",
+  "prompts": {},
+  "sessions": {
+    "s_ed8614d1a2d288": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab3f-4ae4-7ff2-a690-fff35e98d8f8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "sxzhang1 <sxzhang1@leqee.com>"
+    }
+  }
+}
