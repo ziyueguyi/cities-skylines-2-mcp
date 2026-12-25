@@ -69,7 +69,7 @@ namespace CS2MCP
             foreach (var item in panel.History)
             {
                 var text = item["message"] ?? item["text"] ?? item["error"] ?? item["tool"];
-                if (text != null) GUILayout.Label(Cn(item["type"]) + "  " + Cn(text.ToString()));
+                if (text != null) GUILayout.Label(Cn(item["type"]?.ToString()) + "  " + Cn(text.ToString()));
             }
             GUILayout.EndScrollView();
             panel.Draft = GUILayout.TextArea(panel.Draft, 4096, GUILayout.Height(55));
