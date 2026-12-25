@@ -1,0 +1,21 @@
+agent-bridge/src/server.mjs
+  s_ed8614d1a2d288::t_524eadd9331ecf 9-18,92-101
+agent-bridge/test/smoke.mjs
+  s_ed8614d1a2d288::t_524eadd9331ecf 5-9,114,164-167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "139095e890e27f05b840b077492e78671f1bbdcc",
+  "prompts": {},
+  "sessions": {
+    "s_ed8614d1a2d288": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab3f-4ae4-7ff2-a690-fff35e98d8f8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "sxzhang1 <sxzhang1@leqee.com>"
+    }
+  }
+}
