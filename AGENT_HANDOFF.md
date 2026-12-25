@@ -9,11 +9,11 @@ The user paused panel development. Keep the existing C# skeleton and defer furth
 3. Check side effects outside the selection, especially road splits, demolition and terrain edits. Current checks are conservative estimates. Unsupported writes are blocked. Validate road previews against terrain and prefab constraints before adding construction support.
 4. Check backup limits and recovery after interrupted saves. The bridge blocks new backups at the configured limit. Cleanup is manual. Verify logs and restoration using the recorded save ID. Do not capture screenshots for logs.
 
-The latest offline suite includes 22 MCP tests, bridge smoke tests and a mock Codex adapter test. No game runtime or real provider session has been tested here.
+The offline run at 28998d8 passed 23 MCP tests, bridge smoke tests and a mock Codex adapter test. The added regression checks that an approved but cancelled operation sends no game POST and an active operation sends exactly one. No game runtime or real provider session has been tested here.
 
 ## Current implementation and verification
 
-This section supersedes the initial backlog below. Run `npm --prefix mcp-server test` and `npm --prefix agent-bridge test` from the repository root. The latest offline run passed 21 MCP tests and the bridge smoke test. After building MCP, run `npm --prefix agent-bridge run test:codex` with PowerShell 7 to check the adapter without invoking a model.
+This section supersedes the initial backlog below. Run `npm --prefix mcp-server test` and `npm --prefix agent-bridge test` from the repository root. After building MCP, run `npm --prefix agent-bridge run test:codex` with PowerShell 7 to check the adapter without invoking a model.
 
 - MCP logs include one tool record per handler and associated HTTP records with the same callId. Agent exports include both. Image data is excluded.
 - Automatic backups wait for a unique save ID. Destructive operations request a checkpoint after approval. CS2_BACKUP_LIMIT blocks new backups at the limit. Existing saves require manual cleanup.
