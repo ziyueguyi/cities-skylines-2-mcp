@@ -48,6 +48,16 @@ async function openBridge(t, env = {}) {
   return { client, requests };
 }
 
+test("malformed standalone selection cannot disable the boundary", async (t) => {
+  const {client,requests} = await openBridge(t, {CS2_SELECTION:JSON.stringify({polygon:[]})});
+  const response = await client.callTool({name:"cs2_zone_area",arguments:{
+    zone:"Residential Low",x:0,z:0,radius:32
+  }});
+  assert.equal(response.isError,true);
+  assert.match(response.content[0].text,/Invalid selection configuration/);
+  assert.equal(requests.length,0);
+});
+
 test("readonly blocks mutations before HTTP but permits reads and explicit previews", async (t) => {
   const {client,requests} = await openBridge(t, {CS2_MODE:"readonly"});
   const call = (name, args = {}) => client.callTool({name,arguments:args});

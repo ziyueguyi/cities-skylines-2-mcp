@@ -44,6 +44,6 @@ Agent 施工请求会在 MCP 日志目录生成一个独立的 `.pending` 文件
 
 运行 `./start-agent-bridge.ps1`。默认端口为 8650，游戏桥接端口为 8642。设置 `CS2_AGENT_TOKEN` 后，客户端须发送同值的 `X-CS2-Agent-Token`。游戏桥接使用独立的 `CS2MCP_TOKEN`。
 
-Agent 子进程继承 `CS2_OPERATION_ID` 和 `CS2_SELECTION`。由该进程启动的 MCP 默认只读，设置 `CS2_MODE=construction` 可启用施工。独立 MCP 默认允许施工。选区限制支持地形笔刷和区划。区划按外接圆加一格余量检查，靠近边界的矩形可能被拒绝。其他修改会被拒绝。
+Agent 子进程继承 `CS2_OPERATION_ID` 和 `CS2_SELECTION`。由该进程启动的 MCP 默认只读，设置 `CS2_MODE=construction` 可启用施工。独立 MCP 默认允许施工。选区限制支持地形笔刷、区划、普通建筑放置、建路、指定实体拆除、站点放置和新线路。区划按外接圆加一格余量检查，靠近边界的矩形可能被拒绝。其他修改会被拒绝。直接配置 `CS2_SELECTION` 时必须明确指定布尔值 `stayInside`。
 
 遇到 401 时核对两端 Token。遇到 503 时检查游戏是否载入城市、存档列表是否刷新以及适配器路径。日志默认位于各进程工作目录下的 logs 文件夹。运行 `npm --prefix agent-bridge test` 可离线检查备份和消息链路。

@@ -90,6 +90,12 @@ async function bridgeFetch(path: string, timeoutMs: number): Promise<Response> {
       params.get("dryRun") === "true";
     if (mode !== "construction" && !preview) throw new BridgeError("Read-only mode");
     const selection = JSON.parse(process.env.CS2_SELECTION || "null");
+    if (selection !== null && (typeof selection.stayInside !== "boolean" ||
+        (selection.stayInside && (!Array.isArray(selection.polygon) ||
+          selection.polygon.length < 3 || selection.polygon.length > 256 ||
+          !selection.polygon.every((p: {x:number; z:number}) =>
+            Number.isFinite(p?.x) && Number.isFinite(p?.z))))))
+      throw new BridgeError("Invalid selection configuration");
     if (selection?.stayInside && !preview) {
       const point = { x: Number(params.get("x")), z: Number(params.get("z")) };
       const radius = Number(params.get("radius") ?? 40);
