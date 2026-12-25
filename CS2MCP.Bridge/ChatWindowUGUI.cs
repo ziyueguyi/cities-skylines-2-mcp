@@ -17,7 +17,7 @@ namespace CS2MCP
         private Font m_CnFont;
         private Sprite m_Rounded;
         private GameObject m_Root;
-        private Text m_Status, m_Log, m_Selection;
+        private Text m_Status, m_Log;
         private InputField m_Draft;
         private Button m_Send, m_Stop, m_Provider;
         private Text m_ProviderLabel;
@@ -88,8 +88,6 @@ namespace CS2MCP
             }
             if (m_ProviderLabel != null && m_ProviderLabel.text != panel.Provider)
                 m_ProviderLabel.text = panel.Provider;
-            if (m_Selection.text != CnSelection(panel.SelectionStatus))
-                m_Selection.text = CnSelection(panel.SelectionStatus);
             if (m_Send != null) m_Send.interactable = panel.Connected && !panel.Busy;
             if (m_Stop != null) m_Stop.interactable = panel.Busy;
             if (m_Draft != null && panel.Draft != m_Draft.text) m_Draft.text = panel.Draft ?? "";
@@ -118,11 +116,7 @@ namespace CS2MCP
         {
             var panel = Bridge?.Chat;
             if (panel == null) return;
-            if (string.IsNullOrWhiteSpace(panel.Draft))
-            {
-                m_Selection.text = "提示：先输入消息再发送";
-                return;
-            }
+            if (string.IsNullOrWhiteSpace(panel.Draft)) return;
             _ = panel.SendDraft(Bridge.CurrentCityName);
             if (m_Draft != null) m_Draft.text = panel.Draft ?? "";
         }
@@ -263,26 +257,40 @@ namespace CS2MCP
             m_Log.color = new Color(0.88f, 0.90f, 0.95f);
             m_Log.lineSpacing = 1.1f;
 
-            // Draft input (IME-capable)
-            m_Draft = MakeInput(go.transform, 44f, "输入中文或英文，Enter 发送");
+            // Draft input + vertical send/stop column on the right
+            var rowBottom = new GameObject("RowBottom", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            var rbrt = rowBottom.GetComponent<RectTransform>();
+            rbrt.SetParent(go.transform, false);
+            var rbhg = rowBottom.GetComponent<HorizontalLayoutGroup>();
+            rbhg.spacing = 5f;
+            rbhg.childForceExpandWidth = false;
+            rbhg.childForceExpandHeight = false;
+            rbhg.childControlWidth = true;
+            rbhg.childControlHeight = true;
+            Le(rowBottom, null, 48, 1f, null);
+
+            m_Draft = MakeInput(rowBottom.transform, 44f, "输入中文或英文，Enter 发送");
+            Le(m_Draft.gameObject, null, null, 1f, 1f);
             m_Draft.onValueChanged.AddListener(v => { if (Bridge.Chat != null) Bridge.Chat.Draft = v; });
             m_Draft.onSubmit.AddListener(_ => SendFromPanel());
 
-            // Row: send / stop
-            var rowSend = NewRow(go.transform);
-            m_Send = MakeButton(rowSend.transform, "发送", 0);
-            m_Send.GetComponent<Image>().color = new Color(0.24f, 0.42f, 0.70f, 0.92f);
-            Le(m_Send.gameObject, null, 24, 1f, null);
-            m_Send.onClick.AddListener(SendFromPanel);
-            m_Stop = MakeButton(rowSend.transform, "停止", 0);
-            m_Stop.GetComponent<Image>().color = new Color(0.45f, 0.22f, 0.22f, 0.92f);
-            Le(m_Stop.gameObject, null, 24, 1f, null);
-            m_Stop.onClick.AddListener(() => Bridge?.Chat?.Stop());
+            var col = new GameObject("BtnCol", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            var colrt = col.GetComponent<RectTransform>();
+            colrt.SetParent(rowBottom.transform, false);
+            var cvlg = col.GetComponent<VerticalLayoutGroup>();
+            cvlg.spacing = 2f;
+            cvlg.childForceExpandWidth = true;
+            cvlg.childForceExpandHeight = true;
+            cvlg.childControlWidth = true;
+            cvlg.childControlHeight = true;
+            Le(col, 54, null, null, 1f);
 
-            // Hint line (shows bridge selection state and send feedback)
-            m_Selection = MakeText(go.transform, "Hint", 11, TextAnchor.MiddleLeft);
-            Le(m_Selection.gameObject, null, 18, 1f, null);
-            m_Selection.color = new Color(0.8f, 0.82f, 0.68f);
+            m_Send = MakeButton(col.transform, "发送", 0);
+            m_Send.GetComponent<Image>().color = new Color(0.24f, 0.42f, 0.70f, 0.92f);
+            m_Send.onClick.AddListener(SendFromPanel);
+            m_Stop = MakeButton(col.transform, "停止", 0);
+            m_Stop.GetComponent<Image>().color = new Color(0.45f, 0.22f, 0.22f, 0.92f);
+            m_Stop.onClick.AddListener(() => Bridge?.Chat?.Stop());
         }
 
         private void SetVisible(bool visible)
