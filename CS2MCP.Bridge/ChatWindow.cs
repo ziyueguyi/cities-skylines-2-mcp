@@ -11,9 +11,15 @@ namespace CS2MCP
         private Vector2 scroll;
         private bool visible;
         private object lastMessage;
+        private static bool firstGuiLogged;
 
         private void OnGUI()
         {
+            if (!firstGuiLogged)
+            {
+                firstGuiLogged = true;
+                CS2MCP.Mod.Log.Info("chat ui: OnGUI first frame, visible=" + visible);
+            }
             if (Bridge == null) return;
             if (!visible)
             {

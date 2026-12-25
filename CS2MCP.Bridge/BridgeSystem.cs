@@ -86,14 +86,37 @@ namespace CS2MCP
         {
             CloseChat();
             base.OnGameLoadingComplete(purpose, mode);
-            if (mode == GameMode.Game && Environment.GetEnvironmentVariable("CS2_CHAT_UI") == "true")
+            bool flagFile = ChatUiFlagFileExists();
+            Mod.Log.Info($"chat ui: mode={mode} purpose={purpose} CS2_CHAT_UI={Environment.GetEnvironmentVariable("CS2_CHAT_UI")} flagFile={flagFile}");
+            if (mode == GameMode.Game &&
+                (Environment.GetEnvironmentVariable("CS2_CHAT_UI") == "true" || flagFile))
             {
                 var host = new UnityEngine.GameObject("CS2MCP.ChatWindow");
                 chatWindow = host.AddComponent<ChatWindow>();
                 chatWindow.Bridge = this;
+                Mod.Log.Info("chat ui: ChatWindow component created");
             }
             m_FrameIndexAtLoad = m_SimulationSystem.frameIndex;
             SimulationHasTickedSinceLoad = false;
+        }
+
+        /// <summary>
+        /// The chat window also activates when a chatui.flag file sits next to the mod DLL,
+        /// so a normal launch (without the CS2_CHAT_UI variable) can enable it. Delete the
+        /// file to turn the window off.
+        /// </summary>
+        private static bool ChatUiFlagFileExists()
+        {
+            try
+            {
+                string modDir = System.IO.Path.GetDirectoryName(typeof(Mod).Assembly.Location);
+                return !string.IsNullOrEmpty(modDir)
+                    && System.IO.File.Exists(System.IO.Path.Combine(modDir, "chatui.flag"));
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         [Preserve]
