@@ -108,8 +108,11 @@ namespace CS2MCP
                 string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 if (string.IsNullOrEmpty(localAppData))
                     localAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "";
+                // LocalLow sits NEXT to Local ("...\AppData\LocalLow"), not inside it,
+                // so join "Low" directly onto the path without a separator.
                 string modDir = System.IO.Path.Combine(
-                    localAppData, "Low", "Colossal Order", "Cities Skylines II", "Mods", "CS2MCP");
+                    localAppData.TrimEnd('\\', '/') + "Low",
+                    "Colossal Order", "Cities Skylines II", "Mods", "CS2MCP");
                 string flagPath = System.IO.Path.Combine(modDir, "chatui.flag");
                 bool exists = System.IO.File.Exists(flagPath);
                 Mod.Log.Info($"chat ui: flag path='{flagPath}' exists={exists}");
