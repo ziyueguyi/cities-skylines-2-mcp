@@ -16,7 +16,7 @@ Each `/chat` creates an `operationId`. In construction mode the bridge requests 
 
 ## Windows 配置与排查
 
-首次安装依赖后，在仓库根目录运行 `pwsh -NoProfile -File tests/verify-offline.ps1`。需要 PowerShell 7 和 Node.js。测试使用本机端口 8642、8651、8652，运行前请确认端口空闲。
+首次安装依赖后，在仓库根目录运行 `pwsh -NoProfile -File tests/verify-offline.ps1`。需要 PowerShell 7 和 Node.js。模拟服务使用系统分配的本机临时端口。
 
 离线规划工具 `cs2_plan_roads` 在启用选区时返回 `outsideSelection`，列出未通过道路走廊检查的路段索引，从 0 开始。未启用选区时该字段为 null。
 

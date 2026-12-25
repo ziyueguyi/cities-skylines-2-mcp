@@ -140,7 +140,8 @@ function validSelection(value) {
 }
 const server=http.createServer(async(req,res)=>{try{
  const token = process.env.CS2_AGENT_TOKEN;
- if (req.headers.origin || ![`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host))
+ const actualPort = server.address().port;
+ if (req.headers.origin || ![`127.0.0.1:${actualPort}`, `localhost:${actualPort}`].includes(req.headers.host))
    return send(res,403,{error:'Loopback clients only'});
  if (token && req.headers['x-cs2-agent-token'] !== token)
    return send(res,401,{error:'Invalid agent token'});
@@ -300,4 +301,8 @@ const server=http.createServer(async(req,res)=>{try{
  return send(res,202,{accepted:true,stopped:Boolean(active),operationId:active?.operationId});}
  send(res,404,{error:'not found'});
 }catch(e){send(res,e.status || 500,{error:e.message});}});
-server.listen(port,'127.0.0.1',()=>console.log(`cs2-agent-bridge listening on http://127.0.0.1:${port}`));
+server.listen(port,'127.0.0.1',()=>{
+  const actualPort = server.address().port;
+  console.log(`cs2-agent-bridge listening on http://127.0.0.1:${actualPort}`);
+  if (process.send) process.send(actualPort);
+});
