@@ -47,7 +47,15 @@ namespace CS2MCP
                 m_LastMessage = panel.History[panel.History.Count - 1];
                 RefreshLog(panel);
             }
-            if (m_Status.text != Cn(panel.Status)) m_Status.text = Cn(panel.Status);
+            if (m_Status.text != Cn(panel.Status))
+            {
+                m_Status.text = Cn(panel.Status);
+                var cs = panel.Status;
+                m_Status.color = cs == "connected" ? new Color(0.55f, 0.85f, 0.6f)
+                    : cs == "running" || cs == "sending" ? new Color(0.95f, 0.8f, 0.45f)
+                    : cs.Contains("error") || cs == "disconnected" ? new Color(0.95f, 0.5f, 0.45f)
+                    : Color.white;
+            }
             if (m_Selection.text != CnSelection(panel.SelectionStatus))
                 m_Selection.text = CnSelection(panel.SelectionStatus);
             if (m_Provider != null && m_ProviderLabel != null && m_ProviderLabel.text != panel.Provider)
@@ -101,7 +109,12 @@ namespace CS2MCP
             var label = MakeText(go.transform, "Label", 14, TextAnchor.MiddleCenter);
             Stretch(label.rectTransform, 2, 1);
             label.text = "CS2 MCP";
-            go.GetComponent<Button>().onClick.AddListener(() => SetVisible(!m_Visible));
+            go.GetComponent<Button>().onClick.AddListener(() =>
+            {
+                if (Bridge == null) return;
+                Bridge.OpenChat();
+                SetVisible(!m_Visible);
+            });
         }
 
         private void BuildPanel()
@@ -113,29 +126,44 @@ namespace CS2MCP
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(40f, -110f);
-            rt.sizeDelta = new Vector2(460f, 470f);
-            go.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.92f);
+            rt.sizeDelta = new Vector2(470f, 490f);
+            go.GetComponent<Image>().color = new Color(0.08f, 0.10f, 0.16f, 0.97f);
             var layout = go.GetComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(8, 8, 8, 8);
-            layout.spacing = 4f;
+            layout.padding = new RectOffset(10, 10, 0, 10);
+            layout.spacing = 5f;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             m_Root = go;
 
+            // Title bar
+            var title = new GameObject("TitleBar", typeof(RectTransform), typeof(Image));
+            var trt = title.GetComponent<RectTransform>();
+            trt.SetParent(go.transform, false);
+            title.GetComponent<Image>().color = new Color(0.14f, 0.18f, 0.28f, 1f);
+            Le(title, null, 34, 1f, null);
+            var titleText = MakeText(title.transform, "Title", 15, TextAnchor.MiddleLeft);
+            Stretch(titleText.rectTransform, 10, 4);
+            titleText.text = "◆ CS2 MCP 助手";
+            titleText.color = new Color(0.62f, 0.83f, 1f);
+            titleText.fontStyle = FontStyle.Bold;
+
             // Row 1: status + provider + hide
             var row1 = NewRow(go.transform);
             m_Status = MakeText(row1.transform, "Status", 13, TextAnchor.MiddleLeft);
             Le(m_Status.gameObject, null, 24, 1f, null);
             m_Provider = MakeButton(row1.transform, "WORKBUDDY", 105);
+            m_Provider.GetComponent<Image>().color = new Color(0.19f, 0.27f, 0.40f, 1f);
             m_ProviderLabel = m_Provider.GetComponentInChildren<Text>();
             m_Provider.onClick.AddListener(() =>
             {
-                var panel = Bridge.Chat;
-                if (!panel.Busy) panel.Provider = panel.Provider == "CODEX" ? "WORKBUDDY" : "CODEX";
+                var panel = Bridge?.Chat;
+                if (panel == null || panel.Busy) return;
+                panel.Provider = panel.Provider == "CODEX" ? "WORKBUDDY" : "CODEX";
             });
             var hide = MakeButton(row1.transform, "收起", 50);
+            hide.GetComponent<Image>().color = new Color(0.24f, 0.27f, 0.34f, 1f);
             hide.onClick.AddListener(() => SetVisible(false));
 
             // Message log
@@ -172,7 +200,9 @@ namespace CS2MCP
             content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             m_Scroll.content = ct;
 
-            m_Log = MakeText(content.transform, "Lines", 13, TextAnchor.UpperLeft);
+            m_Log = MakeText(content.transform, "Lines", 12, TextAnchor.UpperLeft);
+            m_Log.color = new Color(0.88f, 0.90f, 0.95f);
+            m_Log.lineSpacing = 1.1f;
 
             // Draft input (IME-capable)
             m_Draft = MakeInput(go.transform, 60f);
@@ -181,15 +211,18 @@ namespace CS2MCP
             // Row: send / stop
             var rowSend = NewRow(go.transform);
             m_Send = MakeButton(rowSend.transform, "发送", 0);
+            m_Send.GetComponent<Image>().color = new Color(0.27f, 0.47f, 0.78f, 1f);
             Le(m_Send.gameObject, null, 30, 1f, null);
             m_Send.onClick.AddListener(() =>
             {
-                var panel = Bridge.Chat;
+                var panel = Bridge?.Chat;
+                if (panel == null) return;
                 _ = panel.SendDraft(Bridge.CurrentCityName);
             });
             m_Stop = MakeButton(rowSend.transform, "停止", 0);
+            m_Stop.GetComponent<Image>().color = new Color(0.52f, 0.24f, 0.24f, 1f);
             Le(m_Stop.gameObject, null, 30, 1f, null);
-            m_Stop.onClick.AddListener(() => _ = Bridge.Chat.Stop());
+            m_Stop.onClick.AddListener(() => Bridge?.Chat?.Stop());
 
             // Selection status
             m_Selection = MakeText(go.transform, "SelStatus", 12, TextAnchor.MiddleLeft);
@@ -213,17 +246,21 @@ namespace CS2MCP
             // Row: stay inside / clear
             var rowS = NewRow(go.transform);
             var inside = MakeButton(rowS.transform, "限选区内", 0);
+            inside.GetComponent<Image>().color = new Color(0.18f, 0.42f, 0.38f, 1f);
             Le(inside.gameObject, null, 30, 1f, null);
             inside.onClick.AddListener(() =>
             {
-                var panel = Bridge.Chat;
+                var panel = Bridge?.Chat;
+                if (panel == null) return;
                 _ = panel.SetSelection(m_Vertices.text, m_Entities.text, true);
             });
             var clear = MakeButton(rowS.transform, "清除", 0);
+            clear.GetComponent<Image>().color = new Color(0.28f, 0.30f, 0.38f, 1f);
             Le(clear.gameObject, null, 30, 1f, null);
             clear.onClick.AddListener(() =>
             {
-                var panel = Bridge.Chat;
+                var panel = Bridge?.Chat;
+                if (panel == null) return;
                 _ = panel.SetSelection("", "", false);
                 m_Vertices.text = "";
                 m_Entities.text = "";
