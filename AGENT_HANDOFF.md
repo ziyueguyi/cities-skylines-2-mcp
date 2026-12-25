@@ -2,6 +2,8 @@
 
 ## Next agent
 
+Run `pwsh -NoProfile -File tests/bridge-regressions.ps1` for the standalone C# geometry checks. The 12 grid checks and the shared selection checks passed locally. The latter cover stop margins, missing coordinates and cubic roads crossing a concave boundary. The game-specific adapter still requires the game's assemblies.
+
 The user paused panel development. Keep the existing C# skeleton and defer further UI work until requested. Start with the offline checks below and the current configuration in agent-bridge/README.md. The earlier backlog is historical.
 
 1. On a machine with the CS2 managed assemblies, compile the mod and verify the actual geometry checks, save-list refresh and restore behavior on a disposable city. Check whether the IMGUI module exists before enabling the optional window.
