@@ -1,6 +1,5 @@
 using System;
 using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -8,95 +7,25 @@ using UnityEngine.UI;
 namespace CS2MCP
 {
     /// <summary>
-    /// uGUI chat panel mirroring the WorkBuddy conversation. Replaces the IMGUI
-    /// window: uGUI InputField supports IME, so the mayor can type Chinese.
-    /// Progress arrives through the agent bridge event stream (chat replies and
-    /// /announce progress feeds use the same session).
+    /// uGUI chat panel mirroring the WorkBuddy conversation. Runtime-built Canvas
+    /// (no assets): rounded sprites drawn into textures, IME-capable InputField,
+    /// Enter-to-send, and progress from the agent bridge event stream.
     /// </summary>
     public sealed class ChatWindowUGUI : MonoBehaviour
     {
         internal BridgeSystem Bridge;
         private Font m_CnFont;
+        private Sprite m_Rounded;
         private GameObject m_Root;
         private Text m_Status, m_Log, m_Selection;
-        private InputField m_Draft, m_Vertices, m_Entities;
+        private InputField m_Draft;
         private Button m_Send, m_Stop, m_Provider;
         private Text m_ProviderLabel;
         private ScrollRect m_Scroll;
         private object m_LastMessage;
         private bool m_Visible;
         private bool m_InputFocused;
-        private static readonly System.Text.RegularExpressions.Regex s_StayInside =
-            new System.Text.RegularExpressions.Regex(@"^Stay inside: (\d+) vertices?, (\d+) picked$");
-
-        // CS2 runs with the engine IME disabled, so the Chinese IME never activates.
-        // Re-enable it while a text field is focused: prefer the Input System API and
-        // fall back to associating an IMM32 context with the game window.
-        [DllImport("imm32.dll")] private static extern IntPtr ImmGetContext(IntPtr hWnd);
-        [DllImport("imm32.dll")] private static extern IntPtr ImmCreateContext();
-        [DllImport("imm32.dll")] private static extern IntPtr ImmAssociateContext(IntPtr hWnd, IntPtr hIMC);
-        [DllImport("imm32.dll")] private static extern bool ImmSetOpenStatus(IntPtr hIMC, bool open);
-        [DllImport("user32.dll")] private static extern IntPtr GetActiveWindow();
-        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
-        private IntPtr m_Imc;
-        private IntPtr m_OldImc;
         private static bool s_ImeApiLogged;
-
-        private void EnableIme()
-        {
-            try
-            {
-                var t = typeof(UnityEngine.InputSystem.InputSystem);
-                var prop = t.GetProperty("imeCompositionMode");
-                if (prop != null)
-                {
-                    var enumType = prop.PropertyType;
-                    prop.SetValue(null, System.Enum.Parse(enumType, "On"), null);
-                    if (!s_ImeApiLogged) { Mod.Log.Info("chat ui: InputSystem imeCompositionMode=On"); s_ImeApiLogged = true; }
-                }
-            }
-            catch (System.Exception e)
-            {
-                if (!s_ImeApiLogged) Mod.Log.Warn("chat ui: InputSystem ime API unavailable: " + e.Message);
-            }
-            try
-            {
-                var hwnd = GetActiveWindow() != IntPtr.Zero ? GetActiveWindow() : GetForegroundWindow();
-                if (hwnd == IntPtr.Zero) return;
-                var imc = ImmGetContext(hwnd);
-                if (imc == IntPtr.Zero)
-                {
-                    if (m_Imc == IntPtr.Zero) m_Imc = ImmCreateContext();
-                    if (m_OldImc == IntPtr.Zero) m_OldImc = ImmAssociateContext(hwnd, m_Imc);
-                    imc = m_Imc;
-                }
-                if (imc != IntPtr.Zero) ImmSetOpenStatus(imc, true);
-                if (!s_ImeApiLogged) { Mod.Log.Info("chat ui: IMM32 context associated"); s_ImeApiLogged = true; }
-            }
-            catch (System.Exception e)
-            {
-                Mod.Log.Warn("chat ui: IMM32 associate failed: " + e.Message);
-            }
-        }
-
-        private void DisableIme()
-        {
-            try
-            {
-                var t = typeof(UnityEngine.InputSystem.InputSystem);
-                var prop = t.GetProperty("imeCompositionMode");
-                if (prop != null)
-                    prop.SetValue(null, System.Enum.Parse(prop.PropertyType, "Auto"), null);
-            }
-            catch { }
-            try
-            {
-                var hwnd = GetActiveWindow() != IntPtr.Zero ? GetActiveWindow() : GetForegroundWindow();
-                if (hwnd != IntPtr.Zero && m_OldImc != IntPtr.Zero)
-                    ImmAssociateContext(hwnd, m_OldImc);
-            }
-            catch { }
-        }
 
         private void Awake()
         {
@@ -106,9 +35,37 @@ namespace CS2MCP
                     new[] { "Microsoft YaHei UI", "Microsoft YaHei", "SimSun" }, 13);
             }
             catch { m_CnFont = null; }
+            m_Rounded = MakeRoundedSprite(96, 12);
             BuildToggle();
             BuildPanel();
             SetVisible(false);
+        }
+
+        /// <summary>A rounded-rectangle sprite with a 9-slice border, so any size stays round.</summary>
+        private static Sprite MakeRoundedSprite(int size, int radius)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float r = radius, steps = 2f;
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float fx = x + 0.5f, fy = y + 0.5f;
+                    float cx = Mathf.Clamp(fx, r, size - r);
+                    float cz = Mathf.Clamp(fy, r, size - r);
+                    float dist = Vector2.Distance(new Vector2(fx, fy), new Vector2(cx, cz));
+                    float a = dist <= r - steps ? 1f : dist >= r + steps ? 0f : 1f - (dist - (r - steps)) / (2f * steps);
+                    pixels[y * size + x] = Color.Lerp(Color.clear, Color.white, a);
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.Apply();
+            var sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f),
+                100f, 0u, SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+            sprite.name = "CS2MCP_Rounded";
+            return sprite;
         }
 
         private void Update()
@@ -129,11 +86,11 @@ namespace CS2MCP
                     : cs.Contains("error") || cs == "disconnected" ? new Color(0.95f, 0.5f, 0.45f)
                     : Color.white;
             }
+            if (m_ProviderLabel != null && m_ProviderLabel.text != panel.Provider)
+                m_ProviderLabel.text = panel.Provider;
             if (m_Selection.text != CnSelection(panel.SelectionStatus))
                 m_Selection.text = CnSelection(panel.SelectionStatus);
-            if (m_Provider != null && m_ProviderLabel != null && m_ProviderLabel.text != panel.Provider)
-                m_ProviderLabel.text = panel.Provider;
-            if (m_Send != null) m_Send.interactable = panel.Connected && !panel.Busy && !panel.SelectionPending;
+            if (m_Send != null) m_Send.interactable = panel.Connected && !panel.Busy;
             if (m_Stop != null) m_Stop.interactable = panel.Busy;
             if (m_Draft != null && panel.Draft != m_Draft.text) m_Draft.text = panel.Draft ?? "";
             bool focused = m_Draft != null && m_Draft.isFocused;
@@ -155,6 +112,19 @@ namespace CS2MCP
             m_Log.text = sb.ToString();
             Canvas.ForceUpdateCanvases();
             m_Scroll.verticalNormalizedPosition = 0f;
+        }
+
+        private void SendFromPanel()
+        {
+            var panel = Bridge?.Chat;
+            if (panel == null) return;
+            if (string.IsNullOrWhiteSpace(panel.Draft))
+            {
+                m_Selection.text = "提示：先输入消息再发送";
+                return;
+            }
+            _ = panel.SendDraft(Bridge.CurrentCityName);
+            if (m_Draft != null) m_Draft.text = panel.Draft ?? "";
         }
 
         // ------------------------------------------------------------------
@@ -183,9 +153,12 @@ namespace CS2MCP
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(20f, -70f);
-            rt.sizeDelta = new Vector2(110f, 30f);
-            go.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.85f);
-            var label = MakeText(go.transform, "Label", 14, TextAnchor.MiddleCenter);
+            rt.sizeDelta = new Vector2(96f, 26f);
+            var img = go.GetComponent<Image>();
+            img.sprite = m_Rounded;
+            img.type = Image.Type.Sliced;
+            img.color = new Color(0.10f, 0.13f, 0.21f, 0.85f);
+            var label = MakeText(go.transform, "Label", 12, TextAnchor.MiddleCenter);
             Stretch(label.rectTransform, 2, 1);
             label.text = "CS2 MCP";
             go.GetComponent<Button>().onClick.AddListener(() =>
@@ -205,11 +178,14 @@ namespace CS2MCP
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(40f, -110f);
-            rt.sizeDelta = new Vector2(470f, 490f);
-            go.GetComponent<Image>().color = new Color(0.08f, 0.10f, 0.16f, 0.97f);
+            rt.sizeDelta = new Vector2(400f, 400f);
+            var pimg = go.GetComponent<Image>();
+            pimg.sprite = m_Rounded;
+            pimg.type = Image.Type.Sliced;
+            pimg.color = new Color(0.07f, 0.09f, 0.15f, 0.78f);
             var layout = go.GetComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(10, 10, 0, 10);
-            layout.spacing = 5f;
+            layout.spacing = 6f;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
             layout.childControlWidth = true;
@@ -220,20 +196,22 @@ namespace CS2MCP
             var title = new GameObject("TitleBar", typeof(RectTransform), typeof(Image));
             var trt = title.GetComponent<RectTransform>();
             trt.SetParent(go.transform, false);
-            title.GetComponent<Image>().color = new Color(0.14f, 0.18f, 0.28f, 1f);
-            Le(title, null, 34, 1f, null);
-            var titleText = MakeText(title.transform, "Title", 15, TextAnchor.MiddleLeft);
-            Stretch(titleText.rectTransform, 10, 4);
+            var timg = title.GetComponent<Image>();
+            timg.sprite = m_Rounded;
+            timg.type = Image.Type.Sliced;
+            timg.color = new Color(0.13f, 0.17f, 0.27f, 0.92f);
+            Le(title, null, 30, 1f, null);
+            var titleText = MakeText(title.transform, "Title", 14, TextAnchor.MiddleLeft);
+            Stretch(titleText.rectTransform, 12, 4);
             titleText.text = "◆ CS2 MCP 助手";
             titleText.color = new Color(0.62f, 0.83f, 1f);
             titleText.fontStyle = FontStyle.Bold;
 
             // Row 1: status + provider + hide
             var row1 = NewRow(go.transform);
-            m_Status = MakeText(row1.transform, "Status", 13, TextAnchor.MiddleLeft);
+            m_Status = MakeText(row1.transform, "Status", 12, TextAnchor.MiddleLeft);
             Le(m_Status.gameObject, null, 24, 1f, null);
-            m_Provider = MakeButton(row1.transform, "WORKBUDDY", 105);
-            m_Provider.GetComponent<Image>().color = new Color(0.19f, 0.27f, 0.40f, 1f);
+            m_Provider = MakeButton(row1.transform, "WORKBUDDY", 88);
             m_ProviderLabel = m_Provider.GetComponentInChildren<Text>();
             m_Provider.onClick.AddListener(() =>
             {
@@ -241,16 +219,18 @@ namespace CS2MCP
                 if (panel == null || panel.Busy) return;
                 panel.Provider = panel.Provider == "CODEX" ? "WORKBUDDY" : "CODEX";
             });
-            var hide = MakeButton(row1.transform, "收起", 50);
-            hide.GetComponent<Image>().color = new Color(0.24f, 0.27f, 0.34f, 1f);
+            var hide = MakeButton(row1.transform, "收起", 42);
             hide.onClick.AddListener(() => SetVisible(false));
 
             // Message log
             var scrollGo = new GameObject("Log", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
             var srt = scrollGo.GetComponent<RectTransform>();
             srt.SetParent(go.transform, false);
-            Le(scrollGo, null, null, 1f, 1f).minHeight = 140f;
-            scrollGo.GetComponent<Image>().color = new Color(0.07f, 0.09f, 0.15f, 0.95f);
+            Le(scrollGo, null, null, 1f, 1f).minHeight = 120f;
+            var simg = scrollGo.GetComponent<Image>();
+            simg.sprite = m_Rounded;
+            simg.type = Image.Type.Sliced;
+            simg.color = new Color(0.05f, 0.07f, 0.12f, 0.55f);
             m_Scroll = scrollGo.GetComponent<ScrollRect>();
             m_Scroll.horizontal = false;
             m_Scroll.vertical = true;
@@ -260,7 +240,7 @@ namespace CS2MCP
             var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(Mask));
             var vp = viewport.GetComponent<RectTransform>();
             vp.SetParent(scrollGo.transform, false);
-            Stretch(vp, 0, 0);
+            Stretch(vp, 4, 4);
             viewport.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
             viewport.GetComponent<Mask>().showMaskGraphic = false;
             m_Scroll.viewport = vp;
@@ -284,72 +264,97 @@ namespace CS2MCP
             m_Log.lineSpacing = 1.1f;
 
             // Draft input (IME-capable)
-            m_Draft = MakeInput(go.transform, 60f);
+            m_Draft = MakeInput(go.transform, 44f, "输入中文或英文，Enter 发送");
             m_Draft.onValueChanged.AddListener(v => { if (Bridge.Chat != null) Bridge.Chat.Draft = v; });
+            m_Draft.onSubmit.AddListener(_ => SendFromPanel());
 
             // Row: send / stop
             var rowSend = NewRow(go.transform);
             m_Send = MakeButton(rowSend.transform, "发送", 0);
-            m_Send.GetComponent<Image>().color = new Color(0.27f, 0.47f, 0.78f, 1f);
-            Le(m_Send.gameObject, null, 30, 1f, null);
-            m_Send.onClick.AddListener(() =>
-            {
-                var panel = Bridge?.Chat;
-                if (panel == null) return;
-                _ = panel.SendDraft(Bridge.CurrentCityName);
-            });
+            m_Send.GetComponent<Image>().color = new Color(0.24f, 0.42f, 0.70f, 0.92f);
+            Le(m_Send.gameObject, null, 24, 1f, null);
+            m_Send.onClick.AddListener(SendFromPanel);
             m_Stop = MakeButton(rowSend.transform, "停止", 0);
-            m_Stop.GetComponent<Image>().color = new Color(0.52f, 0.24f, 0.24f, 1f);
-            Le(m_Stop.gameObject, null, 30, 1f, null);
+            m_Stop.GetComponent<Image>().color = new Color(0.45f, 0.22f, 0.22f, 0.92f);
+            Le(m_Stop.gameObject, null, 24, 1f, null);
             m_Stop.onClick.AddListener(() => Bridge?.Chat?.Stop());
 
-            // Selection status
-            m_Selection = MakeText(go.transform, "SelStatus", 12, TextAnchor.MiddleLeft);
-            Le(m_Selection.gameObject, null, 20, 1f, null);
-            m_Selection.color = new Color(0.85f, 0.85f, 0.7f);
-
-            // Row: vertices
-            var rowV = NewRow(go.transform);
-            var lv = MakeText(rowV.transform, "Lv", 13, TextAnchor.MiddleLeft);
-            lv.text = "顶点 x,z";
-            Le(lv.gameObject, 70, 26, null, null);
-            m_Vertices = MakeInput(rowV.transform, 26f);
-
-            // Row: entities
-            var rowE = NewRow(go.transform);
-            var le = MakeText(rowE.transform, "Le", 13, TextAnchor.MiddleLeft);
-            le.text = "实体 id:v";
-            Le(le.gameObject, 70, 26, null, null);
-            m_Entities = MakeInput(rowE.transform, 26f);
-
-            // Row: stay inside / clear
-            var rowS = NewRow(go.transform);
-            var inside = MakeButton(rowS.transform, "限选区内", 0);
-            inside.GetComponent<Image>().color = new Color(0.18f, 0.42f, 0.38f, 1f);
-            Le(inside.gameObject, null, 30, 1f, null);
-            inside.onClick.AddListener(() =>
-            {
-                var panel = Bridge?.Chat;
-                if (panel == null) return;
-                _ = panel.SetSelection(m_Vertices.text, m_Entities.text, true);
-            });
-            var clear = MakeButton(rowS.transform, "清除", 0);
-            clear.GetComponent<Image>().color = new Color(0.28f, 0.30f, 0.38f, 1f);
-            Le(clear.gameObject, null, 30, 1f, null);
-            clear.onClick.AddListener(() =>
-            {
-                var panel = Bridge?.Chat;
-                if (panel == null) return;
-                _ = panel.SetSelection("", "", false);
-                m_Vertices.text = "";
-                m_Entities.text = "";
-            });
+            // Hint line (shows bridge selection state and send feedback)
+            m_Selection = MakeText(go.transform, "Hint", 11, TextAnchor.MiddleLeft);
+            Le(m_Selection.gameObject, null, 18, 1f, null);
+            m_Selection.color = new Color(0.8f, 0.82f, 0.68f);
         }
 
         private void SetVisible(bool visible)
         {
             m_Visible = visible;
             if (m_Root != null) m_Root.SetActive(visible);
+        }
+
+        // ------------------------------------------------------------------
+        // IME re-enable (CS2 ships with the engine IME disabled)
+        // ------------------------------------------------------------------
+
+        [DllImport("imm32.dll")] private static extern IntPtr ImmGetContext(IntPtr hWnd);
+        [DllImport("imm32.dll")] private static extern IntPtr ImmCreateContext();
+        [DllImport("imm32.dll")] private static extern IntPtr ImmAssociateContext(IntPtr hWnd, IntPtr hIMC);
+        [DllImport("imm32.dll")] private static extern bool ImmSetOpenStatus(IntPtr hIMC, bool open);
+        [DllImport("user32.dll")] private static extern IntPtr GetActiveWindow();
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        private IntPtr m_Imc;
+        private IntPtr m_OldImc;
+
+        private void EnableIme()
+        {
+            try
+            {
+                var prop = typeof(UnityEngine.InputSystem.InputSystem).GetProperty("imeCompositionMode");
+                if (prop != null)
+                {
+                    prop.SetValue(null, Enum.Parse(prop.PropertyType, "On"), null);
+                    if (!s_ImeApiLogged) { Mod.Log.Info("chat ui: InputSystem imeCompositionMode=On"); s_ImeApiLogged = true; }
+                }
+            }
+            catch (Exception e)
+            {
+                if (!s_ImeApiLogged) Mod.Log.Warn("chat ui: InputSystem ime API unavailable: " + e.Message);
+            }
+            try
+            {
+                var hwnd = GetActiveWindow() != IntPtr.Zero ? GetActiveWindow() : GetForegroundWindow();
+                if (hwnd == IntPtr.Zero) return;
+                var imc = ImmGetContext(hwnd);
+                if (imc == IntPtr.Zero)
+                {
+                    if (m_Imc == IntPtr.Zero) m_Imc = ImmCreateContext();
+                    if (m_OldImc == IntPtr.Zero) m_OldImc = ImmAssociateContext(hwnd, m_Imc);
+                    imc = m_Imc;
+                }
+                if (imc != IntPtr.Zero) ImmSetOpenStatus(imc, true);
+                if (!s_ImeApiLogged) { Mod.Log.Info("chat ui: IMM32 context associated"); s_ImeApiLogged = true; }
+            }
+            catch (Exception e)
+            {
+                Mod.Log.Warn("chat ui: IMM32 associate failed: " + e.Message);
+            }
+        }
+
+        private void DisableIme()
+        {
+            try
+            {
+                var prop = typeof(UnityEngine.InputSystem.InputSystem).GetProperty("imeCompositionMode");
+                if (prop != null)
+                    prop.SetValue(null, Enum.Parse(prop.PropertyType, "Auto"), null);
+            }
+            catch { }
+            try
+            {
+                var hwnd = GetActiveWindow() != IntPtr.Zero ? GetActiveWindow() : GetForegroundWindow();
+                if (hwnd != IntPtr.Zero && m_OldImc != IntPtr.Zero)
+                    ImmAssociateContext(hwnd, m_OldImc);
+            }
+            catch { }
         }
 
         // ------------------------------------------------------------------
@@ -379,9 +384,6 @@ namespace CS2MCP
                 case "stop_requested": return "已请求停止";
                 case "user_message": return "指令";
             }
-            var m = s_StayInside.Match(s);
-            if (m.Success)
-                return $"选区护栏：{m.Groups[1].Value} 个顶点，{m.Groups[2].Value} 个实体";
             return s;
         }
 
@@ -389,9 +391,7 @@ namespace CS2MCP
         {
             switch (s)
             {
-                case "No selection": return "未设置选区";
-                case "Use x,z pairs separated by spaces": return "顶点格式：x,z 用空格分隔（如 0,0 100,0 100,100）";
-                case "Selection rejected": return "选区被拒绝";
+                case "No selection": return "未设置选区（施工不受限）";
             }
             return Cn(s);
         }
@@ -416,12 +416,13 @@ namespace CS2MCP
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(parent, false);
             var hg = go.GetComponent<HorizontalLayoutGroup>();
-            hg.spacing = 4f;
+            hg.spacing = 5f;
             hg.childForceExpandWidth = false;
             hg.childForceExpandHeight = false;
             hg.childControlWidth = true;
             hg.childControlHeight = false;
-            Le(go, null, 30, 1f, null);
+            hg.childAlignment = TextAnchor.MiddleLeft;
+            Le(go, null, 24, 1f, null);
             return go;
         }
 
@@ -441,35 +442,41 @@ namespace CS2MCP
 
         private Button MakeButton(Transform parent, string label, float width)
         {
-            var go = new GameObject("Btn_" + label, typeof(RectTransform), typeof(Image), typeof(Button));
+            var go = new GameObject("Btn", typeof(RectTransform), typeof(Image), typeof(Button));
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(parent, false);
-            go.GetComponent<Image>().color = new Color(0.23f, 0.35f, 0.52f, 1f);
+            var img = go.GetComponent<Image>();
+            img.sprite = m_Rounded;
+            img.type = Image.Type.Sliced;
+            img.color = new Color(0.20f, 0.28f, 0.42f, 0.92f);
             var button = go.GetComponent<Button>();
-            var labelObj = MakeText(go.transform, "Label", 13, TextAnchor.MiddleCenter);
+            button.targetGraphic = img;
+            var labelObj = MakeText(go.transform, "Label", 12, TextAnchor.MiddleCenter);
             Stretch(labelObj.rectTransform, 2, 1);
             labelObj.text = label;
-            button.targetGraphic = go.GetComponent<Image>();
-            if (width > 0) Le(go, width, 30, null, null);
+            if (width > 0) Le(go, width, 24, null, null);
             return button;
         }
 
-        private InputField MakeInput(Transform parent, float height)
+        private InputField MakeInput(Transform parent, float height, string placeholderText)
         {
             var go = new GameObject("Input", typeof(RectTransform), typeof(Image), typeof(InputField));
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(parent, false);
-            go.GetComponent<Image>().color = new Color(0.10f, 0.13f, 0.20f, 1f);
+            var img = go.GetComponent<Image>();
+            img.sprite = m_Rounded;
+            img.type = Image.Type.Sliced;
+            img.color = new Color(0.10f, 0.13f, 0.20f, 0.85f);
             Le(go, null, height, 1f, null);
             var field = go.GetComponent<InputField>();
 
             var textGo = new GameObject("Text", typeof(RectTransform), typeof(Text));
             var trt = textGo.GetComponent<RectTransform>();
             trt.SetParent(go.transform, false);
-            Stretch(trt, 6, 3);
+            Stretch(trt, 8, 3);
             var t = textGo.GetComponent<Text>();
             t.font = FontForPanel();
-            t.fontSize = 13;
+            t.fontSize = 12;
             t.color = Color.white;
             t.alignment = TextAnchor.UpperLeft;
             t.supportRichText = false;
@@ -477,13 +484,13 @@ namespace CS2MCP
             var phGo = new GameObject("Placeholder", typeof(RectTransform), typeof(Text));
             var prt = phGo.GetComponent<RectTransform>();
             prt.SetParent(go.transform, false);
-            Stretch(prt, 6, 3);
+            Stretch(prt, 8, 3);
             var ph = phGo.GetComponent<Text>();
             ph.font = FontForPanel();
-            ph.fontSize = 13;
+            ph.fontSize = 12;
             ph.color = new Color(1f, 1f, 1f, 0.4f);
             ph.alignment = TextAnchor.UpperLeft;
-            ph.text = "输入中文或英文指令，Enter 发送";
+            ph.text = placeholderText;
 
             field.textComponent = t;
             field.placeholder = ph;
