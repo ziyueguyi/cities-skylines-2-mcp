@@ -101,20 +101,26 @@ namespace CS2MCP
         }
 
         /// <summary>
-        /// The chat window also activates when a chatui.flag file sits next to the mod DLL,
-        /// so a normal launch (without the CS2_CHAT_UI variable) can enable it. Delete the
-        /// file to turn the window off.
+        /// The chat window also activates when a chatui.flag file sits in the mod's
+        /// standard deployment folder, so a normal launch (without the CS2_CHAT_UI
+        /// variable) can enable it. Delete the file to turn the window off. The
+        /// assembly location is unreliable here: CS2 loads mod assemblies without
+        /// a file location.
         /// </summary>
         private static bool ChatUiFlagFileExists()
         {
             try
             {
-                string modDir = System.IO.Path.GetDirectoryName(typeof(Mod).Assembly.Location);
-                return !string.IsNullOrEmpty(modDir)
-                    && System.IO.File.Exists(System.IO.Path.Combine(modDir, "chatui.flag"));
+                string modDir = System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Low", "Colossal Order", "Cities Skylines II", "Mods", "CS2MCP");
+                bool exists = System.IO.File.Exists(System.IO.Path.Combine(modDir, "chatui.flag"));
+                if (exists) Mod.Log.Info("chat ui: flag file found at " + modDir);
+                return exists;
             }
-            catch
+            catch (Exception e)
             {
+                Mod.Log.Warn("chat ui: flag file check failed: " + e.Message);
                 return false;
             }
         }
