@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace CS2MCP
@@ -75,9 +76,19 @@ namespace CS2MCP
 
         private void BuildToggle()
         {
-            var canvas = new GameObject("CS2MCP.UI", typeof(Canvas), typeof(CanvasScaler));
+            // uGUI clicks need a GraphicRaycaster on the canvas and an EventSystem
+            // to route the pointer; CS2 is a UI Toolkit game, so provide our own.
+            var canvas = new GameObject("CS2MCP.UI", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.GetComponent<Canvas>().sortingOrder = 30000;
             DontDestroyOnLoad(canvas);
+            if (EventSystem.current == null)
+            {
+                var esGo = new GameObject("CS2MCP.EventSystem", typeof(EventSystem));
+                try { esGo.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>(); }
+                catch { esGo.AddComponent<StandaloneInputModule>(); }
+                DontDestroyOnLoad(esGo);
+            }
 
             var go = new GameObject("OpenChat", typeof(RectTransform), typeof(Image), typeof(Button));
             var rt = go.GetComponent<RectTransform>();
