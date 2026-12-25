@@ -187,7 +187,7 @@ namespace CS2MCP
         }
 
         public ChatPanel Chat { get; private set; }
-        private ChatWindow chatWindow;
+        private ChatWindowUGUI chatWindow;
         private float m_ChatUiCheckTimer;
         private bool m_ChatUiAllowed;
         private bool m_ChatUiActive;
@@ -206,7 +206,7 @@ namespace CS2MCP
             if (wanted && chatWindow == null)
             {
                 var host = new UnityEngine.GameObject("CS2MCP.ChatWindow");
-                chatWindow = host.AddComponent<ChatWindow>();
+                chatWindow = host.AddComponent<ChatWindowUGUI>();
                 chatWindow.Bridge = this;
                 m_ChatUiActive = true;
                 Mod.Log.Info("chat ui: ChatWindow created (dynamic)");
