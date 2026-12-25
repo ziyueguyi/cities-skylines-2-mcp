@@ -113,7 +113,7 @@ assert.equal(loads,1);
 }
 await appendFile(join(process.env.CS2_AGENT_LOG_DIR,'job.jsonl'),'{"type":"interrupted');
 const second = spawn(provider, ['src/server.mjs'], {
-  cwd:root, env:{...process.env, CS2_MODE:'readonly', CS2_AGENT_PORT:'8652', CS2_AGENT_TOKEN:'test-token',
+  cwd:root, env:{...process.env, CS2_MODE:undefined, CS2_ALLOW_RESTORE:'true', CS2_AGENT_PORT:'8652', CS2_AGENT_TOKEN:'test-token',
     CS2_AGENT_PROVIDER:'MOCK', CS2_MOCK_COMMAND:provider, CS2_MOCK_ARGS:'test/mock-provider.mjs'}
 });
 try {
@@ -142,6 +142,7 @@ try {
   const first = await (await send('chat',{message:'hold'})).json();
   assert.equal((await send('selection',{stayInside:false})).status,409);
   assert.equal(first.backup.reason,'readonly');
+  assert.equal((await send('operations/restore',{operationId:previousId,confirm:true})).status,403);
   assert.equal((await send('stop',{})).status,202);
   const next = await (await send('chat',{message:'hold'})).json();
   assert.notEqual(first.operationId,next.operationId);

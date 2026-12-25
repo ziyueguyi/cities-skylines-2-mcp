@@ -40,6 +40,9 @@ for (const row of await readLogs('job')) {
 }
 const gameBridge=process.env.CS2_BRIDGE_URL||'http://127.0.0.1:8642';
 const backupLimit = Number(process.env.CS2_BACKUP_LIMIT ?? 0);
+const mode = process.env.CS2_MODE ?? 'readonly';
+if (!['readonly','construction'].includes(mode))
+  throw new Error('CS2_MODE must be readonly or construction');
 if (!Number.isSafeInteger(backupLimit) || backupLimit < 0)
   throw new Error("CS2_BACKUP_LIMIT must be a nonnegative integer");
 let backupQueue = Promise.resolve();
@@ -49,7 +52,7 @@ function queueBackup(sessionId, operationId, backupId = operationId) {
   return task;
 }
 async function autoBackup(sessionId, operationId, backupId){
-  if (process.env.CS2_MODE === "readonly") return {enabled:false, reason:"readonly"};
+  if (mode === "readonly") return {enabled:false, reason:"readonly"};
   if((process.env.CS2_AUTO_BACKUP||'true').toLowerCase()==='false') return {enabled:false};
   const name=`CS2MCP Agent ${backupId}`;
   try{
@@ -224,7 +227,7 @@ const server=http.createServer(async(req,res)=>{try{
  if (req.method === 'POST' && req.url === '/operations/restore') {
    const {operationId,confirm} = await body(req);
    if (!operationId || confirm !== true) return send(res,400,{error:'operationId and confirm=true are required'});
-   if (process.env.CS2_ALLOW_RESTORE !== 'true' || process.env.CS2_MODE === 'readonly')
+   if (process.env.CS2_ALLOW_RESTORE !== 'true' || mode === 'readonly')
      return send(res,403,{error:'Restore disabled'});
    if (running.size) return send(res,409,{error:'Stop active tasks before restoring'});
    const rows = await readLogs('job');

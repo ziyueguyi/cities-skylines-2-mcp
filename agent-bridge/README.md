@@ -12,7 +12,7 @@ The AI provider stays outside the game. An in-game chat window can POST messages
 
 Chat and job events are stored as JSONL under `logs/`. Each operation records duration, failure reason and automatic backup information. Screenshots are intentionally not saved.
 
-Each `/chat` creates an `operationId`. The bridge requests a save and polls `/game/saves` for a unique matching name before launching the agent. The job log includes the save ID. A rejected request or missing save blocks launch. Use `CS2_AUTO_BACKUP=false` for isolated tests.
+Each `/chat` creates an `operationId`. In construction mode the bridge requests a save and polls `/game/saves` for a unique matching name before launching the agent. The job log includes the save ID. A rejected request or missing save blocks launch. Use `CS2_AUTO_BACKUP=false` for isolated tests.
 
 ## Windows 配置与排查
 
@@ -22,7 +22,7 @@ Each `/chat` creates an `operationId`. The bridge requests a save and polls `/ga
 
 在聊天窗口的 x,z 输入框填入空格分隔的顶点，例如 `0,0 100,0 100,100 0,100`。可在 id:version 输入框填入实体编号，例如 `42:3 51:1`。点击 Stay inside 并等待确认后发送任务。Clear 清除范围和已选实体。
 
-显式设置 `CS2_MODE=readonly` 时，聊天跳过自动存档，MCP 阻止写入。省略该设置时，聊天仍会自动备份，Agent 子进程中的 MCP 默认只读。
+桥接默认使用 `CS2_MODE=readonly`，允许离线规划并跳过自动存档。启用施工或恢复前设置 `CS2_MODE=construction`。恢复还需设置 `CS2_ALLOW_RESTORE=true`。
 
 在游戏进程环境设置 `CS2_CHAT_UI=true` 后加载城市，点击左上角 CS2 MCP 打开窗口。窗口使用 Unity IMGUI，编译需游戏目录下的 UnityEngine.IMGUIModule.dll。目前按城市名称标记日志，重载城市会创建新会话。实机需检查输入焦点、中文字体和窗口层级。
 
