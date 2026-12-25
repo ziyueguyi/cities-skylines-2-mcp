@@ -2,6 +2,8 @@
 
 ## Next agent
 
+The latest offline runs passed 24 MCP tests and the bridge smoke test, including a rejected save, logged failure reason and successful retry in the same session.
+
 Run `pwsh -NoProfile -File tests/bridge-regressions.ps1` for the standalone C# geometry checks. The 12 grid checks and the shared selection checks passed locally. The latter cover stop margins, missing coordinates and cubic roads crossing a concave boundary. The game-specific adapter still requires the game's assemblies.
 
 The user paused panel development. Keep the existing C# skeleton and defer further UI work until requested. Start with the offline checks below and the current configuration in agent-bridge/README.md. The earlier backlog is historical.

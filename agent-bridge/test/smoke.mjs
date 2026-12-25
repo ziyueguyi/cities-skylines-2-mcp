@@ -7,12 +7,13 @@ let saveName;
 let previousId;
 let checks = 0;
 let writes = 0;
+let rejectSave = true;
 let loads = 0;
 let saveId = 'mock-save';
 const game = http.createServer((req, res) => {
   if (req.url === '/game/saves') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ saves: ++checks > 2 ? [{ name: saveName, id: saveId }] : [] }));
+    res.end(JSON.stringify({ saves: ++checks > 3 ? [{ name: saveName, id: saveId }] : [] }));
     return;
   }
   if (req.url === '/game/load?saveId=mock-save' && req.method === 'POST') {
@@ -22,6 +23,11 @@ const game = http.createServer((req, res) => {
   }
   if (req.url.startsWith('/game/save')) {
     writes++;
+    if (rejectSave) {
+      res.writeHead(409, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({error:'No city loaded'}));
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'application/json' });
     saveName = new URL(req.url, 'http://127.0.0.1').searchParams.get('name');
     res.end(JSON.stringify({ saving: true, name: saveName }));
@@ -48,6 +54,16 @@ const post = (path, data) => fetch('http://127.0.0.1:8651/' + path, {
   method: 'POST', body: JSON.stringify(data)
 });
 const sessionId = 'smoke-city';
+const failed = await post('chat', {sessionId, message:'hello'});
+assert.equal(failed.status,503);
+const failure = await failed.json();
+const history = await fetch(`http://127.0.0.1:8651/logs?operationId=${failure.operationId}`);
+const events = (await history.json()).events;
+assert.equal(events.length,1);
+assert.equal(events[0].type,'backup_failed');
+assert.equal(events[0].backup.error,'No city loaded');
+assert.equal((await post('operations/active',{sessionId,operationId:failure.operationId})).status,409);
+rejectSave = false;
 const response = await post('chat', {sessionId, provider:'MOCK', message:'hello'});
 assert.equal(response.status, 202);
 const result = await response.json();
@@ -55,12 +71,12 @@ assert.ok(result.operationId);
 previousId = result.operationId;
 assert.equal(result.backup.ok, true);
 assert.equal(result.backup.saveId, 'mock-save');
-assert.equal(checks, 3);
+assert.equal(checks, 4);
 const blocked = await fetch('http://127.0.0.1:8651/chat', {
   method: 'POST', body: JSON.stringify({ sessionId: 'second', message: 'hello' })
 });
 assert.equal(blocked.status, 503);
-assert.equal(writes, 1);
+assert.equal(writes, 2);
 assert.equal((await post('operations/active',{sessionId,operationId:'stale'})).status,409);
 const logs = await fetch(`http://127.0.0.1:8651/logs?operationId=${result.operationId}`);
 assert.ok((await logs.json()).count >= 2);
