@@ -8,8 +8,8 @@ namespace CS2MCP
 {
     /// <summary>
     /// uGUI chat panel mirroring the WorkBuddy conversation. Runtime-built Canvas
-    /// (no assets): rounded sprites drawn into textures, IME-capable InputField,
-    /// Enter-to-send, and progress from the agent bridge event stream.
+    /// (no assets) with a hand-anchored layout (no nested layout groups), rounded
+    /// sprites drawn into textures, an IME-capable InputField and Enter-to-send.
     /// </summary>
     public sealed class ChatWindowUGUI : MonoBehaviour
     {
@@ -18,14 +18,14 @@ namespace CS2MCP
         private Sprite m_Rounded;
         private GameObject m_Root;
         private Text m_Status, m_Log;
+        private Text m_ProviderLabel;
         private InputField m_Draft;
         private Button m_Send, m_Stop;
-        private Text m_ProviderLabel;
+        private Text m_ProviderLabel2;
         private ScrollRect m_Scroll;
         private object m_LastMessage;
         private bool m_Visible;
         private bool m_InputFocused;
-        private static bool s_ImeApiLogged;
 
         private void Awake()
         {
@@ -88,7 +88,7 @@ namespace CS2MCP
                     : cs.Contains("error") || cs == "disconnected" ? new Color(0.95f, 0.5f, 0.45f)
                     : Color.white;
             }
-            if (m_ProviderLabel != null && m_ProviderLabel.text != panel.Provider)
+            if (m_ProviderLabel.text != panel.Provider)
                 m_ProviderLabel.text = panel.Provider;
             if (m_Send != null) m_Send.interactable = panel.Connected && !panel.Busy;
             if (m_Stop != null) m_Stop.interactable = panel.Busy;
@@ -111,6 +111,13 @@ namespace CS2MCP
             }
             m_Log.text = sb.ToString();
             Canvas.ForceUpdateCanvases();
+            float h = Mathf.Max(30f, m_Log.preferredHeight + 10f);
+            var ct = m_Scroll.content;
+            ct.sizeDelta = new Vector2(0f, h);
+            var trt = m_Log.rectTransform;
+            trt.offsetMin = new Vector2(0f, -h);
+            trt.offsetMax = new Vector2(0f, 0f);
+            Canvas.ForceUpdateCanvases();
             m_Scroll.verticalNormalizedPosition = 0f;
         }
 
@@ -124,8 +131,34 @@ namespace CS2MCP
         }
 
         // ------------------------------------------------------------------
-        // UI construction (pure runtime, no assets)
+        // UI construction: hand-anchored regions (no layout groups)
         // ------------------------------------------------------------------
+
+        /// <summary>Create a child rect spanning the panel width, between the given
+        /// distances from the panel top (panel is 430x430, anchored top-left).</summary>
+        private static RectTransform Region(Transform parent, string name, float top, float bottom, float left, float right)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rt = go.GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.offsetMin = new Vector2(left, -bottom);
+            rt.offsetMax = new Vector2(-right, -top);
+            return rt;
+        }
+
+        private static RectTransform AnchorTopRight(Transform parent, string name, float top, float height, float right, float width)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rt = go.GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(-right, -top);
+            rt.sizeDelta = new Vector2(width, height);
+            return rt;
+        }
 
         private void BuildToggle()
         {
@@ -147,9 +180,9 @@ namespace CS2MCP
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(canvas.transform, false);
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-            rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(20f, -70f);
-            rt.sizeDelta = new Vector2(96f, 26f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(-16f, -70f);
+            rt.sizeDelta = new Vector2(88f, 26f);
             var img = go.GetComponent<Image>();
             img.sprite = m_Rounded;
             img.type = Image.Type.Sliced;
@@ -168,65 +201,61 @@ namespace CS2MCP
         private void BuildPanel()
         {
             var canvas = GameObject.Find("CS2MCP.UI").transform;
-            var go = new GameObject("Panel", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup));
+            var go = new GameObject("Panel", typeof(RectTransform), typeof(Image));
             var rt = go.GetComponent<RectTransform>();
-            rt.SetParent(canvas, false);
+            rt.SetParent(canvas.transform, false);
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(40f, -110f);
-            rt.sizeDelta = new Vector2(400f, 400f);
+            rt.anchoredPosition = new Vector2(28f, -110f);
+            rt.sizeDelta = new Vector2(430f, 430f);
             var pimg = go.GetComponent<Image>();
             pimg.sprite = m_Rounded;
             pimg.type = Image.Type.Sliced;
             pimg.color = new Color(0.07f, 0.09f, 0.15f, 0.62f);
-            var layout = go.GetComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(10, 10, 0, 10);
-            layout.spacing = 6f;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-            layout.childControlWidth = true;
-            layout.childControlHeight = true;
             m_Root = go;
 
-            // Title bar: title + connection status + provider (from the connected agent) + hide
-            var title = new GameObject("TitleBar", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup));
-            var trt = title.GetComponent<RectTransform>();
-            trt.SetParent(go.transform, false);
-            var timg = title.GetComponent<Image>();
+            // Title bar: title + connection status + provider (from the agent) + hide
+            var title = Region(go.transform, "TitleBar", 2f, 32f, 8f, 8f);
+            var timg = title.gameObject.AddComponent<Image>();
             timg.sprite = m_Rounded;
             timg.type = Image.Type.Sliced;
             timg.color = new Color(0.13f, 0.17f, 0.27f, 0.75f);
-            Le(title, null, 30, 1f, null);
-            var tlg = title.GetComponent<HorizontalLayoutGroup>();
-            tlg.padding = new RectOffset(12, 8, 0, 0);
-            tlg.spacing = 8f;
-            tlg.childForceExpandWidth = false;
-            tlg.childForceExpandHeight = true;
-            tlg.childControlWidth = true;
-            tlg.childControlHeight = true;
-            tlg.childAlignment = TextAnchor.MiddleCenter;
-            var titleText = MakeText(title.transform, "Title", 14, TextAnchor.MiddleLeft);
-            Le(titleText.gameObject, null, null, 1f, null);
+            var titleText = MakeText(title, "Title", 14, TextAnchor.MiddleLeft);
+            var ttrt = titleText.rectTransform;
+            ttrt.anchorMin = new Vector2(0f, 0f);
+            ttrt.anchorMax = new Vector2(0.52f, 1f);
+            ttrt.offsetMin = new Vector2(10f, 0f);
+            ttrt.offsetMax = new Vector2(0f, 0f);
             titleText.text = "◆ CS2 MCP 助手";
             titleText.color = new Color(0.62f, 0.83f, 1f);
             titleText.fontStyle = FontStyle.Bold;
-            m_Status = MakeText(title.transform, "Status", 11, TextAnchor.MiddleRight);
-            m_ProviderLabel = MakeText(title.transform, "Provider", 11, TextAnchor.MiddleRight);
-            Le(m_ProviderLabel.gameObject, 74, null, null, null);
+            m_Status = MakeText(title, "Status", 11, TextAnchor.MiddleRight);
+            var srt = m_Status.rectTransform;
+            srt.anchorMin = new Vector2(0.52f, 0f);
+            srt.anchorMax = new Vector2(0.78f, 1f);
+            srt.offsetMin = new Vector2(0f, 2f);
+            srt.offsetMax = new Vector2(0f, -2f);
+            m_ProviderLabel = MakeText(title, "Provider", 11, TextAnchor.MiddleRight);
+            var prt = m_ProviderLabel.rectTransform;
+            prt.anchorMin = new Vector2(0.78f, 0f);
+            prt.anchorMax = new Vector2(0.88f, 1f);
+            prt.offsetMin = new Vector2(0f, 2f);
+            prt.offsetMax = new Vector2(0f, -2f);
             m_ProviderLabel.color = new Color(0.7f, 0.78f, 0.92f);
-            var hide = MakeButton(title.transform, "收起", 42);
-            hide.onClick.AddListener(() => SetVisible(false));
+            var hide = MakeButton(title, "收起");
+            var hrt = hide.GetComponent<RectTransform>();
+            hrt.anchorMin = new Vector2(0.88f, 0f);
+            hrt.anchorMax = new Vector2(1f, 1f);
+            hrt.offsetMin = new Vector2(0f, 3f);
+            hrt.offsetMax = new Vector2(-2f, -3f);
 
             // Message log
-            var scrollGo = new GameObject("Log", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
-            var srt = scrollGo.GetComponent<RectTransform>();
-            srt.SetParent(go.transform, false);
-            Le(scrollGo, null, null, 1f, 1f).minHeight = 120f;
-            var simg = scrollGo.GetComponent<Image>();
-            simg.sprite = m_Rounded;
-            simg.type = Image.Type.Sliced;
-            simg.color = new Color(0.05f, 0.07f, 0.12f, 0.4f);
-            m_Scroll = scrollGo.GetComponent<ScrollRect>();
+            var log = Region(go.transform, "Log", 38f, 304f, 10f, 10f);
+            var logImg = log.gameObject.AddComponent<Image>();
+            logImg.sprite = m_Rounded;
+            logImg.type = Image.Type.Sliced;
+            logImg.color = new Color(0.05f, 0.07f, 0.12f, 0.4f);
+            m_Scroll = log.gameObject.AddComponent<ScrollRect>();
             m_Scroll.horizontal = false;
             m_Scroll.vertical = true;
             m_Scroll.movementType = ScrollRect.MovementType.Clamped;
@@ -234,63 +263,77 @@ namespace CS2MCP
 
             var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(Mask));
             var vp = viewport.GetComponent<RectTransform>();
-            vp.SetParent(scrollGo.transform, false);
-            Stretch(vp, 4, 4);
+            vp.SetParent(log, false);
+            Stretch(vp, 2, 2);
             viewport.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
             viewport.GetComponent<Mask>().showMaskGraphic = false;
             m_Scroll.viewport = vp;
 
-            var content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            var content = new GameObject("Content", typeof(RectTransform));
             var ct = content.GetComponent<RectTransform>();
             ct.SetParent(vp.transform, false);
             ct.anchorMin = new Vector2(0f, 1f);
             ct.anchorMax = new Vector2(1f, 1f);
             ct.pivot = new Vector2(0f, 1f);
-            var clg = content.GetComponent<VerticalLayoutGroup>();
-            clg.childForceExpandWidth = true;
-            clg.childControlWidth = true;
-            clg.childControlHeight = true;
-            clg.spacing = 2f;
-            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             m_Scroll.content = ct;
 
             m_Log = MakeText(content.transform, "Lines", 12, TextAnchor.UpperLeft);
             m_Log.color = new Color(0.88f, 0.90f, 0.95f);
             m_Log.lineSpacing = 1.1f;
+            var lrt = m_Log.rectTransform;
+            lrt.anchorMin = new Vector2(0f, 1f);
+            lrt.anchorMax = new Vector2(1f, 1f);
+            lrt.pivot = new Vector2(0f, 1f);
+            lrt.offsetMin = new Vector2(0f, -30f);
+            lrt.offsetMax = new Vector2(0f, 0f);
 
-            // Draft input + vertical send/stop column on the right
-            var rowBottom = new GameObject("RowBottom", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            var rbrt = rowBottom.GetComponent<RectTransform>();
-            rbrt.SetParent(go.transform, false);
-            var rbhg = rowBottom.GetComponent<HorizontalLayoutGroup>();
-            rbhg.spacing = 5f;
-            rbhg.childForceExpandWidth = false;
-            rbhg.childForceExpandHeight = false;
-            rbhg.childControlWidth = true;
-            rbhg.childControlHeight = true;
-            Le(rowBottom, null, 48, 1f, null);
+            // Draft input with vertical send/stop buttons on its right
+            var draft = Region(go.transform, "Draft", 310f, 358f, 10f, 72f);
+            var dimg = draft.gameObject.AddComponent<Image>();
+            dimg.sprite = m_Rounded;
+            dimg.type = Image.Type.Sliced;
+            dimg.color = new Color(0.10f, 0.13f, 0.20f, 0.68f);
+            m_Draft = draft.gameObject.AddComponent<InputField>();
+            m_Draft.lineType = InputField.LineType.MultiLineNewline;
 
-            m_Draft = MakeInput(rowBottom.transform, 44f, "输入中文或英文，Enter 发送");
-            Le(m_Draft.gameObject, null, null, 1f, 1f);
+            var textGo = new GameObject("Text", typeof(RectTransform), typeof(Text));
+            var trt = textGo.GetComponent<RectTransform>();
+            trt.SetParent(draft, false);
+            Stretch(trt, 8, 3);
+            var t = textGo.GetComponent<Text>();
+            t.font = FontForPanel();
+            t.fontSize = 12;
+            t.color = Color.white;
+            t.alignment = TextAnchor.UpperLeft;
+            t.supportRichText = false;
+            m_Draft.textComponent = t;
+
+            var phGo = new GameObject("Placeholder", typeof(RectTransform), typeof(Text));
+            var prt2 = phGo.GetComponent<RectTransform>();
+            prt2.SetParent(draft, false);
+            Stretch(prt2, 8, 3);
+            var ph = phGo.GetComponent<Text>();
+            ph.font = FontForPanel();
+            ph.fontSize = 12;
+            ph.color = new Color(1f, 1f, 1f, 0.4f);
+            ph.alignment = TextAnchor.UpperLeft;
+            ph.text = "输入中文或英文，Enter 发送";
+            m_Draft.placeholder = ph;
             m_Draft.onValueChanged.AddListener(v => { if (Bridge.Chat != null) Bridge.Chat.Draft = v; });
             m_Draft.onSubmit.AddListener(_ => SendFromPanel());
 
-            var col = new GameObject("BtnCol", typeof(RectTransform), typeof(VerticalLayoutGroup));
-            var colrt = col.GetComponent<RectTransform>();
-            colrt.SetParent(rowBottom.transform, false);
-            var cvlg = col.GetComponent<VerticalLayoutGroup>();
-            cvlg.spacing = 2f;
-            cvlg.childForceExpandWidth = true;
-            cvlg.childForceExpandHeight = true;
-            cvlg.childControlWidth = true;
-            cvlg.childControlHeight = true;
-            Le(col, 54, null, null, 1f);
-
-            m_Send = MakeButton(col.transform, "发送", 0);
-            m_Send.GetComponent<Image>().color = new Color(0.24f, 0.42f, 0.70f, 0.78f);
+            m_Send = MakeButton(go.transform, "发送");
+            var sendRt = AnchorTopRight(go.transform, "SendRect", 310f, 22f, 10f, 56f);
+            m_Send.transform.SetParent(sendRt, false);
+            Stretch(m_Send.GetComponent<RectTransform>(), 0, 0);
+            m_Send.GetComponent<Image>().color = new Color(0.24f, 0.42f, 0.70f, 0.85f);
             m_Send.onClick.AddListener(SendFromPanel);
-            m_Stop = MakeButton(col.transform, "停止", 0);
-            m_Stop.GetComponent<Image>().color = new Color(0.45f, 0.22f, 0.22f, 0.78f);
+
+            m_Stop = MakeButton(go.transform, "停止");
+            var stopRt = AnchorTopRight(go.transform, "StopRect", 334f, 22f, 10f, 56f);
+            m_Stop.transform.SetParent(stopRt, false);
+            Stretch(m_Stop.GetComponent<RectTransform>(), 0, 0);
+            m_Stop.GetComponent<Image>().color = new Color(0.45f, 0.22f, 0.22f, 0.85f);
             m_Stop.onClick.AddListener(() => Bridge?.Chat?.Stop());
         }
 
@@ -312,6 +355,7 @@ namespace CS2MCP
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
         private IntPtr m_Imc;
         private IntPtr m_OldImc;
+        private static bool s_ImeApiLogged;
 
         private void EnableIme()
         {
@@ -396,44 +440,9 @@ namespace CS2MCP
             return s;
         }
 
-        private static string CnSelection(string s)
-        {
-            switch (s)
-            {
-                case "No selection": return "未设置选区（施工不受限）";
-            }
-            return Cn(s);
-        }
-
         // ------------------------------------------------------------------
         // Small uGUI helpers
         // ------------------------------------------------------------------
-
-        private static LayoutElement Le(GameObject go, float? width, float? height, float? flexW, float? flexH)
-        {
-            var le = go.GetComponent<LayoutElement>() ?? go.AddComponent<LayoutElement>();
-            if (width.HasValue) le.minWidth = width.Value;
-            if (height.HasValue) le.preferredHeight = height.Value;
-            if (flexW.HasValue) le.flexibleWidth = flexW.Value;
-            if (flexH.HasValue) le.flexibleHeight = flexH.Value;
-            return le;
-        }
-
-        private GameObject NewRow(Transform parent)
-        {
-            var go = new GameObject("Row", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            var rt = go.GetComponent<RectTransform>();
-            rt.SetParent(parent, false);
-            var hg = go.GetComponent<HorizontalLayoutGroup>();
-            hg.spacing = 5f;
-            hg.childForceExpandWidth = false;
-            hg.childForceExpandHeight = false;
-            hg.childControlWidth = true;
-            hg.childControlHeight = false;
-            hg.childAlignment = TextAnchor.MiddleLeft;
-            Le(go, null, 24, 1f, null);
-            return go;
-        }
 
         private Text MakeText(Transform parent, string name, int size, TextAnchor anchor)
         {
@@ -449,62 +458,21 @@ namespace CS2MCP
             return t;
         }
 
-        private Button MakeButton(Transform parent, string label, float width)
+        private Button MakeButton(Transform parent, string label)
         {
-            var go = new GameObject("Btn", typeof(RectTransform), typeof(Image), typeof(Button));
+            var go = new GameObject("Btn_" + label, typeof(RectTransform), typeof(Image), typeof(Button));
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(parent, false);
             var img = go.GetComponent<Image>();
             img.sprite = m_Rounded;
             img.type = Image.Type.Sliced;
-            img.color = new Color(0.20f, 0.28f, 0.42f, 0.78f);
+            img.color = new Color(0.20f, 0.28f, 0.42f, 0.85f);
             var button = go.GetComponent<Button>();
             button.targetGraphic = img;
             var labelObj = MakeText(go.transform, "Label", 12, TextAnchor.MiddleCenter);
             Stretch(labelObj.rectTransform, 2, 1);
             labelObj.text = label;
-            if (width > 0) Le(go, width, 24, null, null);
             return button;
-        }
-
-        private InputField MakeInput(Transform parent, float height, string placeholderText)
-        {
-            var go = new GameObject("Input", typeof(RectTransform), typeof(Image), typeof(InputField));
-            var rt = go.GetComponent<RectTransform>();
-            rt.SetParent(parent, false);
-            var img = go.GetComponent<Image>();
-            img.sprite = m_Rounded;
-            img.type = Image.Type.Sliced;
-            img.color = new Color(0.10f, 0.13f, 0.20f, 0.68f);
-            Le(go, null, height, 1f, null);
-            var field = go.GetComponent<InputField>();
-
-            var textGo = new GameObject("Text", typeof(RectTransform), typeof(Text));
-            var trt = textGo.GetComponent<RectTransform>();
-            trt.SetParent(go.transform, false);
-            Stretch(trt, 8, 3);
-            var t = textGo.GetComponent<Text>();
-            t.font = FontForPanel();
-            t.fontSize = 12;
-            t.color = Color.white;
-            t.alignment = TextAnchor.UpperLeft;
-            t.supportRichText = false;
-
-            var phGo = new GameObject("Placeholder", typeof(RectTransform), typeof(Text));
-            var prt = phGo.GetComponent<RectTransform>();
-            prt.SetParent(go.transform, false);
-            Stretch(prt, 8, 3);
-            var ph = phGo.GetComponent<Text>();
-            ph.font = FontForPanel();
-            ph.fontSize = 12;
-            ph.color = new Color(1f, 1f, 1f, 0.4f);
-            ph.alignment = TextAnchor.UpperLeft;
-            ph.text = placeholderText;
-
-            field.textComponent = t;
-            field.placeholder = ph;
-            field.lineType = InputField.LineType.MultiLineNewline;
-            return field;
         }
 
         private static void Stretch(RectTransform rt, float dx, float dy)
