@@ -25,6 +25,7 @@ namespace CS2MCP
         private ScrollRect m_Scroll;
         private object m_LastMessage;
         private bool m_Visible;
+        private bool m_InputFocused;
         private static readonly System.Text.RegularExpressions.Regex s_StayInside =
             new System.Text.RegularExpressions.Regex(@"^Stay inside: (\d+) vertices?, (\d+) picked$");
 
@@ -135,6 +136,12 @@ namespace CS2MCP
             if (m_Send != null) m_Send.interactable = panel.Connected && !panel.Busy && !panel.SelectionPending;
             if (m_Stop != null) m_Stop.interactable = panel.Busy;
             if (m_Draft != null && panel.Draft != m_Draft.text) m_Draft.text = panel.Draft ?? "";
+            bool focused = m_Draft != null && m_Draft.isFocused;
+            if (focused != m_InputFocused)
+            {
+                m_InputFocused = focused;
+                if (focused) EnableIme(); else DisableIme();
+            }
         }
 
         private void RefreshLog(ChatPanel panel)
@@ -279,8 +286,6 @@ namespace CS2MCP
             // Draft input (IME-capable)
             m_Draft = MakeInput(go.transform, 60f);
             m_Draft.onValueChanged.AddListener(v => { if (Bridge.Chat != null) Bridge.Chat.Draft = v; });
-            m_Draft.onSelect.AddListener(_ => EnableIme());
-            m_Draft.onEndEdit.AddListener(_ => DisableIme());
 
             // Row: send / stop
             var rowSend = NewRow(go.transform);
