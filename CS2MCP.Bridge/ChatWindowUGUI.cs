@@ -183,8 +183,8 @@ namespace CS2MCP
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(canvas.transform, false);
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-            rt.pivot = new Vector2(1f, 1f);
-            rt.anchoredPosition = new Vector2(-16f, -70f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(16f, -70f);
             rt.sizeDelta = new Vector2(88f, 26f);
             var img = go.GetComponent<Image>();
             img.sprite = m_Rounded;
