@@ -115,7 +115,11 @@ namespace CS2MCP
                     "Colossal Order", "Cities Skylines II", "Mods", "CS2MCP");
                 string flagPath = System.IO.Path.Combine(modDir, "chatui.flag");
                 bool exists = System.IO.File.Exists(flagPath);
-                Mod.Log.Info($"chat ui: flag path='{flagPath}' exists={exists}");
+                if (exists != s_LastFlagState)
+                {
+                    Mod.Log.Info($"chat ui: flag path='{flagPath}' exists={exists}");
+                    s_LastFlagState = exists;
+                }
                 return exists;
             }
             catch (Exception e)
@@ -124,6 +128,8 @@ namespace CS2MCP
                 return false;
             }
         }
+
+        private static bool s_LastFlagState;
 
         [Preserve]
         protected override void OnUpdate()
