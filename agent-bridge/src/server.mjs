@@ -291,7 +291,19 @@ msg.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDef
    await log('job',event);
    return send(res,loaded.status,event);
  }
- if(req.method==='GET'&&req.url.startsWith('/selection')){const u=new URL(req.url,`http://${req.headers.host}`),sessionId=u.searchParams.get('sessionId');return send(res,200,{sessionId,selection:selections.get(sessionId)||{mode:'none',stayInside:false,entities:[],polygon:[]}});}
+ if (req.method === 'GET' && req.url.startsWith('/selection')){const u=new URL(req.url,`http://${req.headers.host}`),sessionId=u.searchParams.get('sessionId');return send(res,200,{sessionId,selection:selections.get(sessionId)||{mode:'none',stayInside:false,entities:[],polygon:[]}});}
+ if (req.method === 'POST' && req.url === '/announce') {
+   // Progress feed for the in-game window: the external agent (WorkBuddy)
+   // announces what it is doing so the mayor sees it without leaving the game.
+   const d = await body(req);
+   if (typeof d.sessionId !== 'string' || !d.sessionId.trim() ||
+       typeof d.text !== 'string' || !d.text.trim() || d.text.length > 2000)
+     return send(res,400,{error:'sessionId and text (max 2000 chars) are required'});
+   const event = {type:'agent_text',sessionId:d.sessionId,text:d.text.trim().slice(0,2000)};
+   await log('job',event);
+   publish(d.sessionId,event);
+   return send(res,202,{accepted:true});
+ }
  if(req.method==='GET'&&req.url.startsWith('/events')){const u=new URL(req.url,`http://${req.headers.host}`),sessionId=u.searchParams.get('sessionId');if(!sessionId)return send(res,400,{error:'sessionId is required'});res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache',Connection:'keep-alive'});res.write(': connected\n\n');const active = running.get(sessionId);
  res.write('data: '+JSON.stringify({type:'session_state',operationId:active?.operationId,busy:Boolean(active)})+'\n\n');
  const id=randomUUID();subscribers.set(id,{res,sessionId,expires:Date.now()+1800000});res.on('close',()=>subscribers.delete(id));return;}
