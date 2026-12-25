@@ -6,6 +6,16 @@ import { runProvider } from './providers.mjs';
 const port=Number(process.env.CS2_AGENT_PORT||8650), logDir=process.env.CS2_AGENT_LOG_DIR||join(process.cwd(),'logs');
 const subscribers=new Map(), running=new Map(), selections=new Map(); await mkdir(logDir,{recursive:true});
 const operations=new Map();
+// Keep an interrupted tail separate from the next complete record.
+for (const kind of ['chat','job','mcp-tools']) {
+  const file = join(logDir, kind + '.jsonl');
+  try {
+    const content = await readFile(file,'utf8');
+    if (content && !content.endsWith('\n')) await appendFile(file,'\n');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+}
 function rememberOperation(op) {
   operations.set(op.operationId,op);
   if (operations.size > 1000) operations.delete(operations.keys().next().value);
@@ -79,7 +89,16 @@ async function log(kind,value){await appendFile(join(logDir,`${kind}.jsonl`),JSO
 async function readLogs(kind) {
   try {
     const text = await readFile(join(logDir, kind + '.jsonl'), 'utf8');
-    return text.split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
+    const rows = [];
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      try { rows.push(JSON.parse(line)); }
+      catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        console.warn('Skipping malformed record in ' + kind + '.jsonl');
+      }
+    }
+    return rows;
   } catch (error) {
     if (error.code === 'ENOENT') return [];
     throw error;

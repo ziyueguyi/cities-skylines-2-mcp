@@ -2,6 +2,11 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { strict as assert } from 'node:assert';
+import { mkdtemp, appendFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+process.env.CS2_AGENT_LOG_DIR = await mkdtemp(join(tmpdir(),'cs2-smoke-'));
 
 let saveName;
 let previousId;
@@ -106,6 +111,7 @@ assert.equal(loads,1);
   bridge.kill();
   game.close();
 }
+await appendFile(join(process.env.CS2_AGENT_LOG_DIR,'job.jsonl'),'{"type":"interrupted');
 const second = spawn(provider, ['src/server.mjs'], {
   cwd:root, env:{...process.env, CS2_MODE:'readonly', CS2_AGENT_PORT:'8652', CS2_AGENT_TOKEN:'test-token',
     CS2_AGENT_PROVIDER:'MOCK', CS2_MOCK_COMMAND:provider, CS2_MOCK_ARGS:'test/mock-provider.mjs'}
@@ -155,6 +161,10 @@ try {
   assert.equal((await send('approval',{...ticket,decision:'reject'})).status,200);
   assert.equal(JSON.parse(await fs.readFile(base+'.rejected','utf8')).operationId,next.operationId);
   assert.equal((await send('stop',{})).status,202);
+  const restored = await fetch('http://127.0.0.1:8652/logs?operationId='+next.operationId,{
+    headers:{'X-CS2-Agent-Token':'test-token'}
+  });
+  assert.ok((await restored.json()).events.some(event => event.type === 'stop_requested'));
 } finally {
   second.kill();
 }
