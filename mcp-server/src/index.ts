@@ -244,27 +244,44 @@ function errorResult(err: unknown) {
 }
 
 const server = new McpServer({ name: "cs2-mcp", version: "0.9.1" });
-const register = server.registerTool.bind(server);
-server.registerTool = ((name: string, config: unknown, handler: Function) =>
-  Reflect.apply(register, server, [name, config, async (...args: unknown[]) => {
-    const started = Date.now();
-    const callId = randomUUID();
-    let error: string | undefined;
-    try {
-      const result = await callContext.run({callId, tool: name}, () => handler(...args));
-      if (result.isError) error = result.content?.[0]?.text || "Tool failed";
-      return result;
-    } catch (cause) {
-      error = String(cause);
-      throw cause;
-    } finally {
-      await logTool({
-        kind: "tool", callId, tool: name, arguments: args.length > 1 ? args[0] : {},
-        startedAt: new Date(started).toISOString(), durationMs: Date.now() - started,
-        status: error ? "failed" : "success", error
-      }).catch(() => console.error("Cannot write MCP tool log"));
+type RpcMessage = Parameters<StdioServerTransport["send"]>[0];
+class LoggedTransport extends StdioServerTransport {
+  private calls = new Map<string | number, {
+    callId: string; tool: string; arguments: unknown; started: number;
+  }>();
+
+  override start() {
+    const receive = this.onmessage;
+    this.onmessage = message => {
+      if ("method" in message && message.method === "tools/call" && "id" in message) {
+        const params = message.params as {name?: string; arguments?: unknown} | undefined;
+        const call = {callId: randomUUID(), tool: params?.name ?? "unknown",
+          arguments: params?.arguments ?? {}, started: Date.now()};
+        this.calls.set(message.id, call);
+        callContext.run({callId: call.callId, tool: call.tool}, () => receive?.(message));
+      } else receive?.(message);
+    };
+    return super.start();
+  }
+
+  override async send(message: RpcMessage) {
+    if ("id" in message && message.id !== undefined && ("result" in message || "error" in message)) {
+      const call = this.calls.get(message.id);
+      if (call) {
+        this.calls.delete(message.id);
+        const result = "result" in message ? message.result as {
+          isError?: boolean; content?: {text?: string}[]
+        } : undefined;
+        const error = "error" in message ? message.error.message :
+          result?.isError ? result.content?.[0]?.text || "Tool failed" : undefined;
+        const {started, ...metadata} = call;
+        await logTool({kind:"tool", ...metadata, startedAt:new Date(started).toISOString(),
+          durationMs:Date.now() - started, status:error ? "failed" : "success", error});
+      }
     }
-  }])) as typeof server.registerTool;
+    await super.send(message);
+  }
+}
 
 server.registerTool(
   "cs2_ping",
@@ -2859,6 +2876,6 @@ server.registerTool("cs2_plan_roads", {
     minClearance, basis: "Relative centerline elevations only; terrain and road thickness excluded" });
 });
 
-const transport = new StdioServerTransport();
+const transport = new LoggedTransport();
 await server.connect(transport);
 console.error(`cs2-mcp 0.9.1 running on stdio (bridge: ${BRIDGE_URL})`);

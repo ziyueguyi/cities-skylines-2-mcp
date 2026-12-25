@@ -93,6 +93,12 @@ test("concurrent tool logs link each request to its own call", async (t) => {
     assert.equal(row.operationId,"log-test");
   }
   assert.equal(new Set(rows.map(r => r.callId)).size,2);
+  const invalid = await client.callTool({name:"cs2_plan_roads",arguments:{kind:"invalid"}});
+  assert.equal(invalid.isError,true);
+  const last = JSON.parse((await fs.readFile(join(dir,"mcp-tools.jsonl"),"utf8")).trim().split("\n").at(-1));
+  assert.equal(last.tool,"cs2_plan_roads");
+  assert.equal(last.status,"failed");
+  assert.equal(last.arguments.kind,"invalid");
 });
 
 test("transit requests carry the selection for game-side stop resolution", async (t) => {
