@@ -16,6 +16,8 @@ Each `/chat` creates an `operationId`. In construction mode the bridge requests 
 
 ## Windows 配置与排查
 
+Agent 施工模式下，财政、政策、持久设置、建造、交通和存档操作需要确认。设置 `CS2_REQUIRE_CONFIRM=true` 可让所有写入都要求确认，包括相机和模拟控制。明确的预览请求无需确认。
+
 首次安装依赖后，在仓库根目录运行 `pwsh -NoProfile -File tests/verify-offline.ps1`。需要 PowerShell 7 和 Node.js。模拟服务使用系统分配的本机临时端口。
 
 离线规划工具 `cs2_plan_roads` 在启用选区时返回 `outsideSelection`，列出未通过道路走廊检查的路段索引，从 0 开始。未启用选区时该字段为 null。

@@ -127,9 +127,11 @@ async function bridgeFetch(path: string, timeoutMs: number): Promise<Response> {
       if (!allowed)
         throw new BridgeError("Stay inside: operation outside selection or footprint unknown");
     }
-    if (!preview && (process.env.CS2_OPERATION_ID || process.env.CS2_REQUIRE_CONFIRM === "true") &&
-        (route.startsWith("/build/") || route.startsWith("/game/") || route.includes("delete") ||
-         route === "/city/tiles/buy" || route.startsWith("/transit/"))) {
+    const sensitive = route.startsWith("/build/") || route.startsWith("/game/") ||
+      route.startsWith("/transit/") || route === "/city/tiles/buy" ||
+      route === "/city/taxes/resource" || (route.endsWith("/set") && route !== "/camera/set");
+    if (!preview && (process.env.CS2_REQUIRE_CONFIRM === "true" ||
+        (process.env.CS2_OPERATION_ID && sensitive))) {
       await confirmMutation(path);
       if (process.env.CS2_AGENT_SESSION && (route === "/build/demolish" ||
           route === "/build/terrain/edit" || route.includes("delete") ||

@@ -231,12 +231,14 @@ test("approved construction checks that the operation is still active before POS
   const { join } = await import("node:path");
   const dir = await fs.mkdtemp(join((await import("node:os")).tmpdir(), "cs2-active-"));
   let active = false;
+  const approvals = [];
   const control = http.createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
     const data = JSON.parse(body);
     if (req.url === "/approval") {
       const base = join(dir, data.id);
+      approvals.push(JSON.parse(await fs.readFile(base + ".pending","utf8")).path);
       await fs.rename(base + ".pending", base + ".approved");
       res.end(JSON.stringify({accepted:true}));
       return;
@@ -263,6 +265,10 @@ test("approved construction checks that the operation is still active before POS
   assert.ok(!(await build()).isError);
   assert.equal(requests.length,1);
   assert.equal(requests[0].method,"POST");
+  const tax = await client.callTool({name:"cs2_set_tax",arguments:{area:"Residential",rate:10}});
+  assert.ok(!tax.isError);
+  assert.equal(approvals.length,3);
+  assert.equal(approvals[2],"/city/taxes/set?area=Residential&rate=10");
 });
 
 test("construction waits for a single approval before sending the request", async (t) => {
