@@ -97,8 +97,11 @@ namespace CS2MCP
             if (focused != m_InputFocused)
             {
                 m_InputFocused = focused;
-                if (focused) EnableIme(); else DisableIme();
+                SetGameInputFocus(focused);
             }
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (focused && kb != null && kb.enterKey.wasPressedThisFrame && !kb.shiftKey.isPressed)
+                SendFromPanel();
         }
 
         private void RefreshLog(ChatPanel panel)
@@ -248,6 +251,7 @@ namespace CS2MCP
             hrt.anchorMax = new Vector2(1f, 1f);
             hrt.offsetMin = new Vector2(0f, 3f);
             hrt.offsetMax = new Vector2(-2f, -3f);
+            title.gameObject.AddComponent<DragMove>().target = rt;
 
             // Message log
             var log = Region(go.transform, "Log", 38f, 304f, 10f, 10f);
@@ -357,57 +361,55 @@ namespace CS2MCP
         private IntPtr m_OldImc;
         private static bool s_ImeApiLogged;
 
-        private void EnableIme()
+        private void SetGameInputFocus(bool focused)
         {
+            // Official CS2 flag: the game masks its own shortcuts and activates its
+            // IME handling while a text field has focus.
             try
             {
-                var prop = typeof(UnityEngine.InputSystem.InputSystem).GetProperty("imeCompositionMode");
-                if (prop != null)
-                {
-                    prop.SetValue(null, Enum.Parse(prop.PropertyType, "On"), null);
-                    if (!s_ImeApiLogged) { Mod.Log.Info("chat ui: InputSystem imeCompositionMode=On"); s_ImeApiLogged = true; }
-                }
+                Game.Input.InputManager.instance.hasInputFieldFocus = focused;
+                if (!s_ImeApiLogged) { Mod.Log.Info("chat ui: InputManager.hasInputFieldFocus=" + focused); s_ImeApiLogged = true; }
             }
             catch (Exception e)
             {
-                if (!s_ImeApiLogged) Mod.Log.Warn("chat ui: InputSystem ime API unavailable: " + e.Message);
+                Mod.Log.Warn("chat ui: hasInputFieldFocus failed: " + e.Message);
             }
             try
             {
                 var hwnd = GetActiveWindow() != IntPtr.Zero ? GetActiveWindow() : GetForegroundWindow();
                 if (hwnd == IntPtr.Zero) return;
-                var imc = ImmGetContext(hwnd);
-                if (imc == IntPtr.Zero)
+                if (focused)
                 {
-                    if (m_Imc == IntPtr.Zero) m_Imc = ImmCreateContext();
-                    if (m_OldImc == IntPtr.Zero) m_OldImc = ImmAssociateContext(hwnd, m_Imc);
-                    imc = m_Imc;
+                    var imc = ImmGetContext(hwnd);
+                    if (imc == IntPtr.Zero)
+                    {
+                        if (m_Imc == IntPtr.Zero) m_Imc = ImmCreateContext();
+                        if (m_OldImc == IntPtr.Zero) m_OldImc = ImmAssociateContext(hwnd, m_Imc);
+                        imc = m_Imc;
+                    }
+                    if (imc != IntPtr.Zero) ImmSetOpenStatus(imc, true);
                 }
-                if (imc != IntPtr.Zero) ImmSetOpenStatus(imc, true);
-                if (!s_ImeApiLogged) { Mod.Log.Info("chat ui: IMM32 context associated"); s_ImeApiLogged = true; }
+                else if (m_OldImc != IntPtr.Zero)
+                {
+                    ImmAssociateContext(hwnd, m_OldImc);
+                    m_OldImc = IntPtr.Zero;
+                }
             }
-            catch (Exception e)
-            {
-                Mod.Log.Warn("chat ui: IMM32 associate failed: " + e.Message);
-            }
+            catch { }
         }
 
-        private void DisableIme()
+        /// <summary>Drag the panel by its title bar.</summary>
+        private sealed class DragMove : MonoBehaviour, UnityEngine.EventSystems.IDragHandler
         {
-            try
+            public RectTransform target;
+            public void OnDrag(UnityEngine.EventSystems.PointerEventData eventData)
             {
-                var prop = typeof(UnityEngine.InputSystem.InputSystem).GetProperty("imeCompositionMode");
-                if (prop != null)
-                    prop.SetValue(null, Enum.Parse(prop.PropertyType, "Auto"), null);
+                if (target == null) return;
+                var pos = target.anchoredPosition + eventData.delta;
+                pos.x = Mathf.Clamp(pos.x, 0f, Screen.width - 80f);
+                pos.y = Mathf.Clamp(pos.y, 80f, Screen.height - 10f);
+                target.anchoredPosition = pos;
             }
-            catch { }
-            try
-            {
-                var hwnd = GetActiveWindow() != IntPtr.Zero ? GetActiveWindow() : GetForegroundWindow();
-                if (hwnd != IntPtr.Zero && m_OldImc != IntPtr.Zero)
-                    ImmAssociateContext(hwnd, m_OldImc);
-            }
-            catch { }
         }
 
         // ------------------------------------------------------------------

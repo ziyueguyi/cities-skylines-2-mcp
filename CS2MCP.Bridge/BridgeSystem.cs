@@ -224,7 +224,7 @@ namespace CS2MCP
 
         public ChatPanel OpenChat()
         {
-            if (Chat == null) Chat = new ChatPanel();
+            if (Chat == null) Chat = new ChatPanel(CurrentCityName);
             return Chat;
         }
 

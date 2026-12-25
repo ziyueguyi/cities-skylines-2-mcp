@@ -13,7 +13,7 @@ namespace CS2MCP
     // UI bindings call Send/Stop and drain events on the game thread.
     public sealed class ChatPanel : IDisposable
     {
-        public readonly string SessionId = Guid.NewGuid().ToString("N");
+        public readonly string SessionId;
         public readonly List<JObject> History = new List<JObject>();
         private readonly ConcurrentQueue<JObject> incoming = new ConcurrentQueue<JObject>();
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
@@ -39,8 +39,11 @@ namespace CS2MCP
             (int.TryParse(Environment.GetEnvironmentVariable("CS2_AGENT_PORT"), out int port)
                 && port > 0 && port <= 65535 ? port : 8650);
 
-        public ChatPanel()
+        public ChatPanel(string sessionId)
         {
+            // Use the city name as the session id so /announce progress from the
+            // external agent lands in the same conversation the panel subscribes to.
+            SessionId = string.IsNullOrWhiteSpace(sessionId) ? Guid.NewGuid().ToString("N") : sessionId;
             Task.Run(Listen);
         }
 
