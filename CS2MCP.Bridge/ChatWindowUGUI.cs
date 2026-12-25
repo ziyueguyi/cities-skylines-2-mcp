@@ -19,7 +19,7 @@ namespace CS2MCP
         private GameObject m_Root;
         private Text m_Status, m_Log;
         private InputField m_Draft;
-        private Button m_Send, m_Stop, m_Provider;
+        private Button m_Send, m_Stop;
         private Text m_ProviderLabel;
         private ScrollRect m_Scroll;
         private object m_LastMessage;
@@ -77,9 +77,11 @@ namespace CS2MCP
                 m_LastMessage = panel.History[panel.History.Count - 1];
                 RefreshLog(panel);
             }
-            if (m_Status.text != Cn(panel.Status))
+            var statusText = Cn(panel.Status) + (panel.Connected
+                ? (panel.GameBridgeOk ? " · 桥接正常" : " · 桥接断开") : "");
+            if (m_Status.text != statusText)
             {
-                m_Status.text = Cn(panel.Status);
+                m_Status.text = statusText;
                 var cs = panel.Status;
                 m_Status.color = cs == "connected" ? new Color(0.55f, 0.85f, 0.6f)
                     : cs == "running" || cs == "sending" ? new Color(0.95f, 0.8f, 0.45f)
@@ -186,8 +188,8 @@ namespace CS2MCP
             layout.childControlHeight = true;
             m_Root = go;
 
-            // Title bar
-            var title = new GameObject("TitleBar", typeof(RectTransform), typeof(Image));
+            // Title bar: title + connection status + provider (from the connected agent) + hide
+            var title = new GameObject("TitleBar", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup));
             var trt = title.GetComponent<RectTransform>();
             trt.SetParent(go.transform, false);
             var timg = title.GetComponent<Image>();
@@ -195,25 +197,24 @@ namespace CS2MCP
             timg.type = Image.Type.Sliced;
             timg.color = new Color(0.13f, 0.17f, 0.27f, 0.92f);
             Le(title, null, 30, 1f, null);
+            var tlg = title.GetComponent<HorizontalLayoutGroup>();
+            tlg.padding = new RectOffset(12, 8, 0, 0);
+            tlg.spacing = 8f;
+            tlg.childForceExpandWidth = false;
+            tlg.childForceExpandHeight = true;
+            tlg.childControlWidth = true;
+            tlg.childControlHeight = true;
+            tlg.childAlignment = TextAnchor.MiddleCenter;
             var titleText = MakeText(title.transform, "Title", 14, TextAnchor.MiddleLeft);
-            Stretch(titleText.rectTransform, 12, 4);
+            Le(titleText.gameObject, null, null, 1f, null);
             titleText.text = "◆ CS2 MCP 助手";
             titleText.color = new Color(0.62f, 0.83f, 1f);
             titleText.fontStyle = FontStyle.Bold;
-
-            // Row 1: status + provider + hide
-            var row1 = NewRow(go.transform);
-            m_Status = MakeText(row1.transform, "Status", 12, TextAnchor.MiddleLeft);
-            Le(m_Status.gameObject, null, 24, 1f, null);
-            m_Provider = MakeButton(row1.transform, "WORKBUDDY", 88);
-            m_ProviderLabel = m_Provider.GetComponentInChildren<Text>();
-            m_Provider.onClick.AddListener(() =>
-            {
-                var panel = Bridge?.Chat;
-                if (panel == null || panel.Busy) return;
-                panel.Provider = panel.Provider == "CODEX" ? "WORKBUDDY" : "CODEX";
-            });
-            var hide = MakeButton(row1.transform, "收起", 42);
+            m_Status = MakeText(title.transform, "Status", 11, TextAnchor.MiddleRight);
+            m_ProviderLabel = MakeText(title.transform, "Provider", 11, TextAnchor.MiddleRight);
+            Le(m_ProviderLabel.gameObject, 74, null, null, null);
+            m_ProviderLabel.color = new Color(0.7f, 0.78f, 0.92f);
+            var hide = MakeButton(title.transform, "收起", 42);
             hide.onClick.AddListener(() => SetVisible(false));
 
             // Message log

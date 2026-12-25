@@ -19,6 +19,7 @@ namespace CS2MCP
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
         public string Draft { get; set; } = "";
         public string Provider { get; set; } = "CODEX";
+        public bool GameBridgeOk { get; private set; }
         public string Status { get; private set; } = "connecting";
         public string OperationId { get; private set; }
         public bool Busy { get; private set; }
@@ -181,6 +182,9 @@ namespace CS2MCP
                     Busy = (bool)item["busy"];
                     OperationId = (string)item["operationId"];
                     Status = Busy ? "running" : "connected";
+                    if (item["provider"] != null && !string.IsNullOrEmpty((string)item["provider"]))
+                        Provider = (string)item["provider"];
+                    GameBridgeOk = item["bridge"] != null && (bool)item["bridge"];
                 }
                 else if (type == "operation_started")
                 {
