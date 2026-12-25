@@ -2864,7 +2864,16 @@ server.registerTool("cs2_plan_roads", {
     for (let i = 0; i < steps; i++) segments.push([points[i], points[i + 1]]);
   }
   const warnings: string[] = [];
+  const selection = JSON.parse(process.env.CS2_SELECTION || "null");
+  const outsideSelection: number[] = [];
+  const margin = Number(process.env.CS2_ROAD_MARGIN ?? 32);
   const grades = segments.map(([a,b], index) => {
+    if (selection?.stayInside) {
+      const endpoints = new URLSearchParams({
+        x1:String(a.x), z1:String(a.z), x2:String(b.x), z2:String(b.z)
+      });
+      if (!containsRoad(selection.polygon, endpoints, margin)) outsideSelection.push(index);
+    }
     const distance = Math.hypot(a.x - b.x, a.z - b.z);
     if (distance < 8) warnings.push(`Segment ${index} is shorter than 8 m`);
     const grade = distance > 0 ? 100 * Math.abs(a.elevation - b.elevation) / distance : Infinity;
@@ -2874,7 +2883,9 @@ server.registerTool("cs2_plan_roads", {
   const clearance = kind === "diamond" || kind === "spiral" ? Math.abs(rise) : null;
   if (clearance !== null && (clearance === 0 || clearance < minClearance))
     warnings.push("Overlapping centerlines have insufficient vertical separation");
+  if (outsideSelection.length) warnings.push("Segments exceed selection or fail road corridor checks");
   return jsonResult({ kind, segments, previewOnly: true, warnings,
+    outsideSelection: selection?.stayInside ? outsideSelection : null,
     maxGradePercent: Math.max(...grades), clearance, gradeLimitPercent: maxGradePercent,
     minClearance, basis: "Relative centerline elevations only; terrain and road thickness excluded" });
 });

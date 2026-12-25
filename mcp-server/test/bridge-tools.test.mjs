@@ -156,6 +156,19 @@ test("selected demolition validates entity version and footprint before POST", a
   assert.deepEqual(requests.map(r => r.method), ["GET","GET","GET","POST"]);
 });
 
+test("offline planning flags road corridors that cross the active selection", async (t) => {
+  const polygon = [{x:0,z:0},{x:100,z:0},{x:100,z:100},{x:0,z:100}];
+  const {client,requests} = await openBridge(t, {
+    CS2_SELECTION:JSON.stringify({stayInside:true,polygon}), CS2_ROAD_MARGIN:"8"
+  });
+  const response = await client.callTool({name:"cs2_plan_roads",arguments:{
+    kind:"grid",x:20,z:20,spacing:40,count:2
+  }});
+  const plan = JSON.parse(response.content[0].text);
+  assert.deepEqual(plan.outsideSelection,[2,3,6,7,8,9,10,11]);
+  assert.equal(requests.length,0);
+});
+
 test("road previews flag steep ramps and overlapping elevations", async (t) => {
   const {client,requests} = await openBridge(t);
   const plan = async (kind,rise) => {

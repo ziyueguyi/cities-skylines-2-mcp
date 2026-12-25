@@ -16,6 +16,8 @@ Each `/chat` creates an `operationId`. In construction mode the bridge requests 
 
 ## Windows 配置与排查
 
+离线规划工具 `cs2_plan_roads` 在启用选区时返回 `outsideSelection`，列出未通过道路走廊检查的路段索引，从 0 开始。未启用选区时该字段为 null。
+
 `CS2_BRIDGE_URL` 只接受 `http://127.0.0.1:端口` 或 `http://localhost:端口`。游戏请求拒绝 HTTP 重定向。
 
 重启桥接后，`/operations/recent` 从任务日志恢复最近 1000 条启动记录。缺少结束事件的任务标为 `interrupted`，可按操作编号查询备份。
