@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -24,6 +26,75 @@ namespace CS2MCP
         private bool m_Visible;
         private static readonly System.Text.RegularExpressions.Regex s_StayInside =
             new System.Text.RegularExpressions.Regex(@"^Stay inside: (\d+) vertices?, (\d+) picked$");
+
+        // CS2 runs with the engine IME disabled, so the Chinese IME never activates.
+        // Re-enable it while a text field is focused: prefer the Input System API and
+        // fall back to associating an IMM32 context with the game window.
+        [DllImport("imm32.dll")] private static extern IntPtr ImmGetContext(IntPtr hWnd);
+        [DllImport("imm32.dll")] private static extern IntPtr ImmCreateContext();
+        [DllImport("imm32.dll")] private static extern IntPtr ImmAssociateContext(IntPtr hWnd, IntPtr hIMC);
+        [DllImport("imm32.dll")] private static extern bool ImmSetOpenStatus(IntPtr hIMC, bool open);
+        [DllImport("user32.dll")] private static extern IntPtr GetActiveWindow();
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        private IntPtr m_Imc;
+        private IntPtr m_OldImc;
+        private static bool s_ImeApiLogged;
+
+        private void EnableIme()
+        {
+            try
+            {
+                var t = typeof(UnityEngine.InputSystem.InputSystem);
+                var prop = t.GetProperty("imeCompositionMode");
+                if (prop != null)
+                {
+                    var enumType = prop.PropertyType;
+                    prop.SetValue(null, System.Enum.Parse(enumType, "On"), null);
+                    if (!s_ImeApiLogged) { Mod.Log.Info("chat ui: InputSystem imeCompositionMode=On"); s_ImeApiLogged = true; }
+                }
+            }
+            catch (System.Exception e)
+            {
+                if (!s_ImeApiLogged) Mod.Log.Warn("chat ui: InputSystem ime API unavailable: " + e.Message);
+            }
+            try
+            {
+                var hwnd = GetActiveWindow() != IntPtr.Zero ? GetActiveWindow() : GetForegroundWindow();
+                if (hwnd == IntPtr.Zero) return;
+                var imc = ImmGetContext(hwnd);
+                if (imc == IntPtr.Zero)
+                {
+                    if (m_Imc == IntPtr.Zero) m_Imc = ImmCreateContext();
+                    if (m_OldImc == IntPtr.Zero) m_OldImc = ImmAssociateContext(hwnd, m_Imc);
+                    imc = m_Imc;
+                }
+                if (imc != IntPtr.Zero) ImmSetOpenStatus(imc, true);
+                if (!s_ImeApiLogged) { Mod.Log.Info("chat ui: IMM32 context associated"); s_ImeApiLogged = true; }
+            }
+            catch (System.Exception e)
+            {
+                Mod.Log.Warn("chat ui: IMM32 associate failed: " + e.Message);
+            }
+        }
+
+        private void DisableIme()
+        {
+            try
+            {
+                var t = typeof(UnityEngine.InputSystem.InputSystem);
+                var prop = t.GetProperty("imeCompositionMode");
+                if (prop != null)
+                    prop.SetValue(null, System.Enum.Parse(prop.PropertyType, "Auto"), null);
+            }
+            catch { }
+            try
+            {
+                var hwnd = GetActiveWindow() != IntPtr.Zero ? GetActiveWindow() : GetForegroundWindow();
+                if (hwnd != IntPtr.Zero && m_OldImc != IntPtr.Zero)
+                    ImmAssociateContext(hwnd, m_OldImc);
+            }
+            catch { }
+        }
 
         private void Awake()
         {
@@ -207,6 +278,8 @@ namespace CS2MCP
             // Draft input (IME-capable)
             m_Draft = MakeInput(go.transform, 60f);
             m_Draft.onValueChanged.AddListener(v => { if (Bridge.Chat != null) Bridge.Chat.Draft = v; });
+            m_Draft.onSelect.AddListener(_ => EnableIme());
+            m_Draft.onEndEdit.AddListener(_ => DisableIme());
 
             // Row: send / stop
             var rowSend = NewRow(go.transform);
