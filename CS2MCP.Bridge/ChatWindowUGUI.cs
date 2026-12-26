@@ -227,13 +227,14 @@ namespace CS2MCP
             rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(1f, 0f);
             rt.anchoredPosition = new Vector2(-16f, 370f);
-            rt.sizeDelta = new Vector2(44f, 44f);
+            rt.sizeDelta = new Vector2(40f, 40f);
             var img = go.GetComponent<Image>();
             img.sprite = m_Circle;
             img.color = new Color(0.10f, 0.13f, 0.21f, 0.88f);
-            var label = MakeText(go.transform, "Label", 11, TextAnchor.MiddleCenter);
+            var label = MakeText(go.transform, "Label", 16, TextAnchor.MiddleCenter);
             Stretch(label.rectTransform, 4, 1);
-            label.text = "CS2\nMCP";
+            label.text = "M";
+            label.fontStyle = FontStyle.Bold;
             go.GetComponent<Button>().onClick.AddListener(() =>
             {
                 if (Bridge == null) return;
