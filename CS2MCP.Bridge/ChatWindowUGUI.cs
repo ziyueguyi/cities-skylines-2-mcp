@@ -18,15 +18,13 @@ namespace CS2MCP
         private Sprite m_Rounded;
         private Sprite m_Circle;
         private GameObject m_Root;
-        private Text m_Status, m_Log, m_ShotCaption;
-        private RawImage m_Shot;
-        private RectTransform m_LogRt, m_ShotRt, m_ChipsRt, m_DraftRt, m_SendRt, m_StopRt;
+        private Text m_Status;
+        private int m_Rendered;
         private Text m_ProviderLabel;
         private InputField m_Draft;
         private Button m_Send, m_Stop;
         private Text m_ProviderLabel2;
         private ScrollRect m_Scroll;
-        private object m_LastMessage;
         private Texture2D m_LastShot;
         private bool m_Visible;
         private bool m_InputFocused;
@@ -77,11 +75,7 @@ namespace CS2MCP
         {
             var panel = Bridge?.Chat;
             if (panel == null || !m_Visible) return;
-            if (panel.History.Count > 0 && m_LastMessage != panel.History[panel.History.Count - 1])
-            {
-                m_LastMessage = panel.History[panel.History.Count - 1];
-                RefreshLog(panel);
-            }
+            DrainHistory(panel);
             var statusText = Cn(panel.Status) + (panel.Connected
                 ? (panel.GameBridgeOk ? " · 桥接正常" : " · 桥接断开") : "");
             if (m_Status.text != statusText)
@@ -97,9 +91,8 @@ namespace CS2MCP
             if (shot != null && shot != m_LastShot)
             {
                 m_LastShot = shot;
-                m_Shot.texture = shot;
-                m_Shot.color = Color.white;
-                m_ShotCaption.text = "📷 " + (BridgeSystem.LastScreenshotPath ?? "");
+                AppendShot(shot, BridgeSystem.LastScreenshotPath);
+                ScrollToEnd();
             }
             if (m_ProviderLabel.text != panel.Provider)
                 m_ProviderLabel.text = panel.Provider;
@@ -117,22 +110,56 @@ namespace CS2MCP
                 SendFromPanel();
         }
 
-        private void RefreshLog(ChatPanel panel)
+        private void DrainHistory(ChatPanel panel)
         {
-            var sb = new System.Text.StringBuilder();
-            foreach (var item in panel.History)
+            bool added = false;
+            while (m_Rendered < panel.History.Count)
             {
+                var item = panel.History[m_Rendered++];
                 var text = item["message"] ?? item["text"] ?? item["error"] ?? item["tool"];
-                if (text != null) sb.AppendLine(Cn(item["type"]?.ToString()) + "  " + Cn(text.ToString()));
+                if (text == null) continue;
+                string type = (string)item["type"];
+                AppendRow(Cn(type) + "  " + Cn(text.ToString()), RowColor(type));
+                added = true;
             }
-            m_Log.text = sb.ToString();
-            Canvas.ForceUpdateCanvases();
-            float h = Mathf.Max(30f, m_Log.preferredHeight + 10f);
-            var ct = m_Scroll.content;
-            ct.sizeDelta = new Vector2(0f, h);
-            var trt = m_Log.rectTransform;
-            trt.offsetMin = new Vector2(0f, -h);
-            trt.offsetMax = new Vector2(0f, 0f);
+            if (added) ScrollToEnd();
+        }
+
+        private static Color RowColor(string type)
+        {
+            switch (type)
+            {
+                case "error": return new Color(0.95f, 0.55f, 0.5f);
+                case "user_message": return new Color(0.98f, 0.92f, 0.6f);
+                case "agent_text": return new Color(0.62f, 0.83f, 1f);
+                case "tool_result": return new Color(0.72f, 0.86f, 0.74f);
+                default: return new Color(0.88f, 0.90f, 0.95f);
+            }
+        }
+
+        private void AppendRow(string text, Color color, int fontSize = 12)
+        {
+            var t = MakeText(m_Scroll.content, "Row", fontSize, TextAnchor.UpperLeft);
+            t.text = text;
+            t.color = color;
+            t.lineSpacing = 1.05f;
+            var le = t.gameObject.AddComponent<LayoutElement>();
+            le.minHeight = 14f;
+        }
+
+        private void AppendShot(Texture2D tex, string path)
+        {
+            var go = new GameObject("Shot", typeof(RectTransform), typeof(RawImage));
+            go.transform.SetParent(m_Scroll.content, false);
+            go.GetComponent<RawImage>().texture = tex;
+            var le = go.AddComponent<LayoutElement>();
+            le.minHeight = 130f;
+            le.preferredHeight = 130f;
+            AppendRow("📷 " + (path ?? ""), new Color(0.72f, 0.78f, 0.88f), 10);
+        }
+
+        private void ScrollToEnd()
+        {
             Canvas.ForceUpdateCanvases();
             m_Scroll.verticalNormalizedPosition = 0f;
         }
@@ -269,8 +296,7 @@ namespace CS2MCP
             title.gameObject.AddComponent<DragMove>().target = rt;
 
             // Message log
-            var log = Region(go.transform, "Log", 38f, 230f, 10f, 10f);
-            m_LogRt = log;
+            var log = Region(go.transform, "Log", 38f, 330f, 10f, 10f);
             var logImg = log.gameObject.AddComponent<Image>();
             logImg.sprite = m_Rounded;
             logImg.type = Image.Type.Sliced;
@@ -290,40 +316,26 @@ namespace CS2MCP
             Stretch(vp, 2, 2);
             m_Scroll.viewport = vp;
 
-            var content = new GameObject("Content", typeof(RectTransform));
+            var content = new GameObject("Content", typeof(RectTransform),
+                typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             var ct = content.GetComponent<RectTransform>();
             ct.SetParent(vp.transform, false);
             ct.anchorMin = new Vector2(0f, 1f);
             ct.anchorMax = new Vector2(1f, 1f);
             ct.pivot = new Vector2(0f, 1f);
+            var clg = content.GetComponent<VerticalLayoutGroup>();
+            clg.childControlWidth = true;
+            clg.childControlHeight = true;
+            clg.childForceExpandWidth = true;
+            clg.childForceExpandHeight = false;
+            clg.spacing = 3f;
+            clg.padding = new RectOffset(6, 6, 6, 6);
+            content.GetComponent<ContentSizeFitter>().verticalFit =
+                ContentSizeFitter.FitMode.PreferredSize;
             m_Scroll.content = ct;
-
-            m_Log = MakeText(content.transform, "Lines", 12, TextAnchor.UpperLeft);
-            m_Log.color = new Color(0.88f, 0.90f, 0.95f);
-            m_Log.lineSpacing = 1.1f;
-            var lrt = m_Log.rectTransform;
-            lrt.anchorMin = new Vector2(0f, 1f);
-            lrt.anchorMax = new Vector2(1f, 1f);
-            lrt.pivot = new Vector2(0f, 1f);
-            lrt.offsetMin = new Vector2(0f, -30f);
-            lrt.offsetMax = new Vector2(0f, 0f);
-
-            // Screenshot mirror: the latest capture shows here with its file path.
-            var shot = Region(go.transform, "Shot", 236f, 330f, 10f, 10f);
-            m_ShotRt = shot;
-            m_Shot = shot.gameObject.AddComponent<RawImage>();
-            m_Shot.color = new Color(1f, 1f, 1f, 0f);
-            m_ShotCaption = MakeText(shot, "ShotPath", 10, TextAnchor.LowerLeft);
-            var scpt = m_ShotCaption.rectTransform;
-            scpt.anchorMin = new Vector2(0f, 0f);
-            scpt.anchorMax = new Vector2(1f, 0.12f);
-            scpt.offsetMin = new Vector2(4f, 0f);
-            scpt.offsetMax = new Vector2(-4f, 0f);
-            m_ShotCaption.color = new Color(0.72f, 0.78f, 0.88f);
 
             // Quick command chips (one tap sends a common instruction to the agent)
             var chips = Region(go.transform, "Chips", 336f, 360f, 10f, 10f);
-            m_ChipsRt = chips;
             string[][] chipDefs =
             {
                 new[] { "📊 概况", "查询城市概况、资金和当前告警" },
@@ -354,7 +366,6 @@ namespace CS2MCP
 
             // Draft input with vertical send/stop buttons on its right
             var draft = Region(go.transform, "Draft", 366f, 414f, 10f, 72f);
-            m_DraftRt = draft;
             var dimg = draft.gameObject.AddComponent<Image>();
             dimg.sprite = m_Rounded;
             dimg.type = Image.Type.Sliced;
@@ -390,7 +401,6 @@ namespace CS2MCP
 
             m_Send = MakeButton(go.transform, "发送");
             var sendRt = AnchorTopRight(go.transform, "SendRect", 366f, 22f, 10f, 56f);
-            m_SendRt = sendRt;
             m_Send.transform.SetParent(sendRt, false);
             Stretch(m_Send.GetComponent<RectTransform>(), 0, 0);
             m_Send.GetComponent<Image>().color = new Color(0.24f, 0.42f, 0.70f, 0.85f);
@@ -398,7 +408,6 @@ namespace CS2MCP
 
             m_Stop = MakeButton(go.transform, "停止");
             var stopRt = AnchorTopRight(go.transform, "StopRect", 390f, 22f, 10f, 56f);
-            m_StopRt = stopRt;
             m_Stop.transform.SetParent(stopRt, false);
             Stretch(m_Stop.GetComponent<RectTransform>(), 0, 0);
             m_Stop.GetComponent<Image>().color = new Color(0.45f, 0.22f, 0.22f, 0.85f);
