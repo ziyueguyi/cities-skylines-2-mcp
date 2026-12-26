@@ -227,11 +227,11 @@ namespace CS2MCP
             rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(1f, 0f);
             rt.anchoredPosition = new Vector2(-16f, 370f);
-            rt.sizeDelta = new Vector2(40f, 40f);
+            rt.sizeDelta = new Vector2(36f, 36f);
             var img = go.GetComponent<Image>();
             img.sprite = m_Circle;
             img.color = new Color(0.10f, 0.13f, 0.21f, 0.88f);
-            var label = MakeText(go.transform, "Label", 16, TextAnchor.MiddleCenter);
+            var label = MakeText(go.transform, "Label", 14, TextAnchor.MiddleCenter);
             Stretch(label.rectTransform, 4, 1);
             label.text = "M";
             label.fontStyle = FontStyle.Bold;
@@ -493,9 +493,10 @@ namespace CS2MCP
                 // Keep the panel clear of the bottom bar, the right icon column
                 // and the screen edges.
                 // Bottom-right anchored: x is the negative right offset,
-                // y the height above the bottom bar.
-                pos.x = Mathf.Clamp(pos.x, -(Screen.width - target.rect.width - 40f), -130f);
-                pos.y = Mathf.Clamp(pos.y, 150f, Screen.height - target.rect.height - 40f);
+                // y the height above the bottom bar. The right edge stops just
+                // clear of the icon column (~45px) and the bottom of the bar.
+                pos.x = Mathf.Clamp(pos.x, -(Screen.width - target.rect.width - 40f), -60f);
+                pos.y = Mathf.Clamp(pos.y, 108f, Screen.height - target.rect.height - 40f);
                 target.anchoredPosition = pos;
             }
         }
