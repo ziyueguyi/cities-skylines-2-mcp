@@ -428,7 +428,8 @@ server.registerTool(
     description:
       "Capture the current game view as a PNG image. Useful for seeing the city layout, " +
       "checking what the player is looking at, or verifying the result of an action. " +
-      "Returns the image directly.",
+      "Returns the image directly. The capture is also mirrored into the in-game chat " +
+      "panel and saved under the game's CS2MCP/screenshots folder.",
     inputSchema: {
       width: z
         .number()
@@ -437,12 +438,26 @@ server.registerTool(
         .max(3840)
         .optional()
         .describe("Downscale the image to this width in pixels (default 1280, keeps aspect ratio)"),
+      x: z.number().int().min(0).optional()
+        .describe("Region crop: left edge in screen pixels (origin bottom-left)"),
+      y: z.number().int().min(0).optional()
+        .describe("Region crop: bottom edge in screen pixels (origin bottom-left)"),
+      w: z.number().int().min(1).optional()
+        .describe("Region crop: width in screen pixels"),
+      h: z.number().int().min(1).optional()
+        .describe("Region crop: height in screen pixels"),
     },
   },
-  async ({ width }) => {
-    const w = width ?? 1280;
+  async ({ width, x, y, w, h }) => {
+    const query = new URLSearchParams({ width: String(width ?? 1280) });
+    if (x != null && y != null && w != null && h != null) {
+      query.set("x", String(x));
+      query.set("y", String(y));
+      query.set("w", String(w));
+      query.set("h", String(h));
+    }
     try {
-      const res = await bridgeFetch(`/screenshot?width=${w}`, 30_000);
+      const res = await bridgeFetch(`/screenshot?${query.toString()}`, 30_000);
       if (!res.ok) {
         const text = await res.text();
         let message = `bridge returned HTTP ${res.status}`;

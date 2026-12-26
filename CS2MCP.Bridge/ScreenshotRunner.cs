@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.IO;
 using UnityEngine;
 
 namespace CS2MCP
@@ -51,7 +52,22 @@ namespace CS2MCP
                 }
 
                 output = captured;
-                if (request.TryGetInt("width", out int width) && width > 0 && width < captured.width)
+                if (request.TryGetInt("x", out int rx) && request.TryGetInt("y", out int ry)
+                    && request.TryGetInt("w", out int rw) && request.TryGetInt("h", out int rh)
+                    && rw > 0 && rh > 0)
+                {
+                    // Custom region crop. Coordinates are screen pixels with the
+                    // origin at the bottom-left (Unity convention).
+                    int x0 = Mathf.Clamp(rx, 0, captured.width - 1);
+                    int y0 = Mathf.Clamp(ry, 0, captured.height - 1);
+                    int cw = Mathf.Clamp(rw, 1, captured.width - x0);
+                    int ch = Mathf.Clamp(rh, 1, captured.height - y0);
+                    var cropped = new Texture2D(cw, ch, TextureFormat.RGB24, false);
+                    cropped.SetPixels(captured.GetPixels(x0, y0, cw, ch));
+                    cropped.Apply();
+                    output = cropped;
+                }
+                else if (request.TryGetInt("width", out int width) && width > 0 && width < captured.width)
                 {
                     output = Downscale(captured, width);
                 }
@@ -63,6 +79,15 @@ namespace CS2MCP
                 }
                 else
                 {
+                    // Save next to the game's own data and hand the texture to the
+                    // in-game chat panel, which mirrors it with the file path.
+                    string dir = Path.Combine(Application.persistentDataPath, "CS2MCP", "screenshots");
+                    Directory.CreateDirectory(dir);
+                    string path = Path.Combine(dir, "shot-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png");
+                    File.WriteAllBytes(path, png);
+                    BridgeSystem.LastScreenshotTexture = output;
+                    BridgeSystem.LastScreenshotPath = path;
+                    Mod.Log.Info("screenshot saved: " + path);
                     request.Complete(BridgeResponse.Png(png));
                 }
             }
@@ -72,11 +97,11 @@ namespace CS2MCP
             }
             finally
             {
-                if (output != null && !ReferenceEquals(output, captured))
+                if (output != null && !ReferenceEquals(output, BridgeSystem.LastScreenshotTexture))
                 {
                     Destroy(output);
                 }
-                if (captured != null)
+                if (captured != null && !ReferenceEquals(captured, BridgeSystem.LastScreenshotTexture))
                 {
                     Destroy(captured);
                 }

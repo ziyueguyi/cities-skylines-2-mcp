@@ -21,6 +21,10 @@ namespace CS2MCP
 
         public static BridgeSystem Instance { get; private set; }
 
+        /// <summary>Last capture handed to the chat panel (texture + file path).</summary>
+        public static UnityEngine.Texture2D LastScreenshotTexture;
+        public static string LastScreenshotPath;
+
         private HttpBridgeServer m_Server;
         private RequestHandlers m_Handlers;
         private SimulationSystem m_SimulationSystem;

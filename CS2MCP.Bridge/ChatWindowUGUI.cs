@@ -18,13 +18,15 @@ namespace CS2MCP
         private Sprite m_Rounded;
         private Sprite m_Circle;
         private GameObject m_Root;
-        private Text m_Status, m_Log;
+        private Text m_Status, m_Log, m_ShotCaption;
+        private RawImage m_Shot;
         private Text m_ProviderLabel;
         private InputField m_Draft;
         private Button m_Send, m_Stop;
         private Text m_ProviderLabel2;
         private ScrollRect m_Scroll;
         private object m_LastMessage;
+        private Texture2D m_LastShot;
         private bool m_Visible;
         private bool m_InputFocused;
 
@@ -89,6 +91,14 @@ namespace CS2MCP
                     : cs == "running" || cs == "sending" ? new Color(0.95f, 0.8f, 0.45f)
                     : cs.Contains("error") || cs == "disconnected" ? new Color(0.95f, 0.5f, 0.45f)
                     : Color.white;
+            }
+            var shot = BridgeSystem.LastScreenshotTexture;
+            if (shot != null && shot != m_LastShot)
+            {
+                m_LastShot = shot;
+                m_Shot.texture = shot;
+                m_Shot.color = Color.white;
+                m_ShotCaption.text = "📷 " + (BridgeSystem.LastScreenshotPath ?? "");
             }
             if (m_ProviderLabel.text != panel.Provider)
                 m_ProviderLabel.text = panel.Provider;
@@ -213,7 +223,7 @@ namespace CS2MCP
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(28f, -110f);
-            rt.sizeDelta = new Vector2(430f, 410f);
+            rt.sizeDelta = new Vector2(430f, 440f);
             var pimg = go.GetComponent<Image>();
             pimg.sprite = m_Rounded;
             pimg.type = Image.Type.Sliced;
@@ -254,10 +264,11 @@ namespace CS2MCP
             hrt.anchorMax = new Vector2(1f, 1f);
             hrt.offsetMin = new Vector2(0f, 3f);
             hrt.offsetMax = new Vector2(-2f, -3f);
+            hide.onClick.AddListener(() => SetVisible(false));
             title.gameObject.AddComponent<DragMove>().target = rt;
 
             // Message log
-            var log = Region(go.transform, "Log", 38f, 292f, 10f, 10f);
+            var log = Region(go.transform, "Log", 38f, 230f, 10f, 10f);
             var logImg = log.gameObject.AddComponent<Image>();
             logImg.sprite = m_Rounded;
             logImg.type = Image.Type.Sliced;
@@ -295,8 +306,20 @@ namespace CS2MCP
             lrt.offsetMin = new Vector2(0f, -30f);
             lrt.offsetMax = new Vector2(0f, 0f);
 
+            // Screenshot mirror: the latest capture shows here with its file path.
+            var shot = Region(go.transform, "Shot", 236f, 330f, 10f, 10f);
+            m_Shot = shot.gameObject.AddComponent<RawImage>();
+            m_Shot.color = new Color(1f, 1f, 1f, 0f);
+            m_ShotCaption = MakeText(shot, "ShotPath", 10, TextAnchor.LowerLeft);
+            var scpt = m_ShotCaption.rectTransform;
+            scpt.anchorMin = new Vector2(0f, 0f);
+            scpt.anchorMax = new Vector2(1f, 0.12f);
+            scpt.offsetMin = new Vector2(4f, 0f);
+            scpt.offsetMax = new Vector2(-4f, 0f);
+            m_ShotCaption.color = new Color(0.72f, 0.78f, 0.88f);
+
             // Quick command chips (one tap sends a common instruction to the agent)
-            var chips = Region(go.transform, "Chips", 298f, 322f, 10f, 10f);
+            var chips = Region(go.transform, "Chips", 336f, 360f, 10f, 10f);
             string[][] chipDefs =
             {
                 new[] { "📊 概况", "查询城市概况、资金和当前告警" },
@@ -326,7 +349,7 @@ namespace CS2MCP
             }
 
             // Draft input with vertical send/stop buttons on its right
-            var draft = Region(go.transform, "Draft", 328f, 376f, 10f, 72f);
+            var draft = Region(go.transform, "Draft", 366f, 414f, 10f, 72f);
             var dimg = draft.gameObject.AddComponent<Image>();
             dimg.sprite = m_Rounded;
             dimg.type = Image.Type.Sliced;
@@ -361,14 +384,14 @@ namespace CS2MCP
             m_Draft.onSubmit.AddListener(_ => SendFromPanel());
 
             m_Send = MakeButton(go.transform, "发送");
-            var sendRt = AnchorTopRight(go.transform, "SendRect", 328f, 22f, 10f, 56f);
+            var sendRt = AnchorTopRight(go.transform, "SendRect", 366f, 22f, 10f, 56f);
             m_Send.transform.SetParent(sendRt, false);
             Stretch(m_Send.GetComponent<RectTransform>(), 0, 0);
             m_Send.GetComponent<Image>().color = new Color(0.24f, 0.42f, 0.70f, 0.85f);
             m_Send.onClick.AddListener(SendFromPanel);
 
             m_Stop = MakeButton(go.transform, "停止");
-            var stopRt = AnchorTopRight(go.transform, "StopRect", 352f, 22f, 10f, 56f);
+            var stopRt = AnchorTopRight(go.transform, "StopRect", 390f, 22f, 10f, 56f);
             m_Stop.transform.SetParent(stopRt, false);
             Stretch(m_Stop.GetComponent<RectTransform>(), 0, 0);
             m_Stop.GetComponent<Image>().color = new Color(0.45f, 0.22f, 0.22f, 0.85f);
