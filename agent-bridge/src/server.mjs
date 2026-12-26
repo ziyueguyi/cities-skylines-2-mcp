@@ -113,7 +113,7 @@ async function readLogs(kind) {
   }
 }
 function send(res,status,value){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));}
-function publish(sessionId,event){const payload=`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;for(const [id,s] of subscribers){if(s.sessionId===sessionId)s.res.write(payload);if(s.expires<Date.now()){s.res.end();subscribers.delete(id);}}}
+function publish(sessionId,event){const payload='data: '+JSON.stringify(event)+'\n\n';for(const [id,s] of subscribers){if(s.sessionId===sessionId)s.res.write(payload);if(s.expires<Date.now()){s.res.end();subscribers.delete(id);}}}
 async function body(req) {
   const chunks = [];
   let size = 0;
