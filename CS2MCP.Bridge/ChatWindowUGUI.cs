@@ -16,6 +16,7 @@ namespace CS2MCP
         internal BridgeSystem Bridge;
         private Font m_CnFont;
         private Sprite m_Rounded;
+        private Sprite m_Circle;
         private GameObject m_Root;
         private Text m_Status, m_Log;
         private Text m_ProviderLabel;
@@ -36,6 +37,7 @@ namespace CS2MCP
             }
             catch { m_CnFont = null; }
             m_Rounded = MakeRoundedSprite(96, 12);
+            m_Circle = MakeRoundedSprite(96, 46); // near-full radius -> circle
             BuildToggle();
             BuildPanel();
             SetVisible(false);
@@ -182,17 +184,18 @@ namespace CS2MCP
             var go = new GameObject("OpenChat", typeof(RectTransform), typeof(Image), typeof(Button));
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(canvas.transform, false);
-            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-            rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(16f, -70f);
-            rt.sizeDelta = new Vector2(88f, 26f);
+            // Circular button in the right-edge icon column (above the game's own
+            // round buttons, clear of the bottom bar).
+            rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-70f, 210f);
+            rt.sizeDelta = new Vector2(56f, 56f);
             var img = go.GetComponent<Image>();
-            img.sprite = m_Rounded;
-            img.type = Image.Type.Sliced;
-            img.color = new Color(0.10f, 0.13f, 0.21f, 0.85f);
-            var label = MakeText(go.transform, "Label", 12, TextAnchor.MiddleCenter);
-            Stretch(label.rectTransform, 2, 1);
-            label.text = "CS2 MCP";
+            img.sprite = m_Circle;
+            img.color = new Color(0.10f, 0.13f, 0.21f, 0.88f);
+            var label = MakeText(go.transform, "Label", 11, TextAnchor.MiddleCenter);
+            Stretch(label.rectTransform, 4, 1);
+            label.text = "CS2\nMCP";
             go.GetComponent<Button>().onClick.AddListener(() =>
             {
                 if (Bridge == null) return;
@@ -437,8 +440,10 @@ namespace CS2MCP
             {
                 if (target == null) return;
                 var pos = target.anchoredPosition + eventData.delta;
-                pos.x = Mathf.Clamp(pos.x, 0f, Screen.width - 80f);
-                pos.y = Mathf.Clamp(pos.y, 80f, Screen.height - 10f);
+                // Keep the panel clear of the bottom bar, the right icon column
+                // and the screen edges.
+                pos.x = Mathf.Clamp(pos.x, 0f, Screen.width - target.rect.width - 130f);
+                pos.y = Mathf.Clamp(pos.y, 40f, Screen.height - target.rect.height - 150f);
                 target.anchoredPosition = pos;
             }
         }
