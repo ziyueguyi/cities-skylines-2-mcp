@@ -141,7 +141,11 @@ function validSelection(value) {
 const server=http.createServer(async(req,res)=>{try{
  const token = process.env.CS2_AGENT_TOKEN;
  const actualPort = server.address().port;
- if (req.headers.origin || ![`127.0.0.1:${actualPort}`, `localhost:${actualPort}`].includes(req.headers.host))
+ // Loopback clients only. A same-origin browser page (the /ui chat) does send
+ // an Origin header, so allow the local page origins as well.
+ const allowedOrigins = [`http://127.0.0.1:${actualPort}`, `http://localhost:${actualPort}`];
+ const originOk = !req.headers.origin || allowedOrigins.includes(req.headers.origin);
+ if (!originOk || ![`127.0.0.1:${actualPort}`, `localhost:${actualPort}`].includes(req.headers.host))
    return send(res,403,{error:'Loopback clients only'});
  if (token && req.headers['x-cs2-agent-token'] !== token)
    return send(res,401,{error:'Invalid agent token'});
@@ -304,7 +308,7 @@ msg.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDef
    publish(d.sessionId,event);
    return send(res,202,{accepted:true});
  }
- if(req.method==='GET'&&req.url.startsWith('/events')){const u=new URL(req.url,`http://${req.headers.host}`),sessionId=u.searchParams.get('sessionId');if(!sessionId)return send(res,400,{error:'sessionId is required'});res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache',Connection:'keep-alive'});res.write(': connected\n\n');const active = running.get(sessionId);
+ if(req.method==='GET'&&req.url.startsWith('/events')){const u=new URL(req.url,`http://${req.headers.host}`),sessionId=u.searchParams.get('sessionId');if(!sessionId)return send(res,400,{error:'sessionId is required'});await log('job',{type:'sse_connect',sessionId});res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache',Connection:'keep-alive'});res.write(': connected\n\n');const active = running.get(sessionId);
  let gameBridgeOk=false;try{const ping=await gameFetch(gameBridge+'/ping',{signal:AbortSignal.timeout(2000)});gameBridgeOk=ping.ok;}catch{}
  res.write('data: '+JSON.stringify({type:'session_state',operationId:active?.operationId,busy:Boolean(active),provider:process.env.CS2_AGENT_PROVIDER||'CODEX',bridge:gameBridgeOk})+'\n\n');
  const id=randomUUID();subscribers.set(id,{res,sessionId,expires:Date.now()+1800000});res.on('close',()=>subscribers.delete(id));return;}
