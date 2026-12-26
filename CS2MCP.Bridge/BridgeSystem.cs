@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.Simulation;
@@ -73,6 +75,7 @@ namespace CS2MCP
             {
                 m_Server.Start();
                 Mod.Log.Info($"bridge listening on http://127.0.0.1:{port}");
+                StartPanelStack();
             }
             catch (Exception e)
             {
@@ -92,6 +95,56 @@ namespace CS2MCP
             Mod.Log.Info($"chat ui: mode={mode} purpose={purpose} CS2_CHAT_UI={chatEnv} flagFile={flagFile}");
             m_FrameIndexAtLoad = m_SimulationSystem.frameIndex;
             SimulationHasTickedSinceLoad = false;
+        }
+
+        /// <summary>
+        /// Starts the one-process panel stack (agent-bridge + mirrors) so the
+        /// chat panel works right after launching the game, without WorkBuddy
+        /// or a manual launcher. The stack keeps a single-instance lock, so
+        /// spawning it when one is already running is harmless.
+        /// Override the script or node locations with CS2_PANEL_STACK / CS2_NODE.
+        /// </summary>
+        private static void StartPanelStack()
+        {
+            try
+            {
+                string stack = Environment.GetEnvironmentVariable("CS2_PANEL_STACK")
+                    ?? @"E:\腾讯\WorkBuddy\天际线2\_panel_stack.mjs";
+                if (!File.Exists(stack))
+                {
+                    Mod.Log.Info("panel stack script not found, skipping: " + stack);
+                    return;
+                }
+                string node = Environment.GetEnvironmentVariable("CS2_NODE");
+                if (string.IsNullOrEmpty(node) || !File.Exists(node))
+                {
+                    string versions = @"C:\Users\123\.workbuddy\binaries\node\versions";
+                    if (Directory.Exists(versions))
+                    {
+                        string latest = null;
+                        foreach (var dir in Directory.GetDirectories(versions))
+                            if (latest == null || string.CompareOrdinal(dir, latest) > 0) latest = dir;
+                        if (latest != null && File.Exists(Path.Combine(latest, "node.exe")))
+                            node = Path.Combine(latest, "node.exe");
+                    }
+                }
+                if (string.IsNullOrEmpty(node)) node = "node";
+
+                var psi = new ProcessStartInfo
+                {
+                    FileName = node,
+                    Arguments = "\"" + stack + "\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden,
+                };
+                Process.Start(psi);
+                Mod.Log.Info("panel stack launched: " + node + " " + stack);
+            }
+            catch (Exception e)
+            {
+                Mod.Log.Warn("panel stack launch failed (panel stays optional): " + e.Message);
+            }
         }
 
         /// <summary>
