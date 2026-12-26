@@ -250,7 +250,10 @@ let es=null;
 function append(t){const p=document.createElement('div');p.textContent=t;log.appendChild(p);log.scrollTop=log.scrollHeight;}
 document.getElementById('conn').onclick=()=>{if(es)es.close();es=new EventSource('/events?sessionId='+encodeURIComponent(sid.value));
  es.onopen=()=>st.textContent='已连接 · '+sid.value;
- es.onmessage=e=>{try{const d=JSON.parse(e.data);append('['+(d.type||'event')+'] '+(d.text||d.error||d.message||d.tool||''));}catch{}};
+ es.onmessage=e=>{try{const d=JSON.parse(e.data);
+if(['session_state','operation_started','completed','stop_requested'].includes(d.type))return;
+const t=d.text||d.error||d.message||d.tool;if(!t)return;
+append('['+(d.type==='agent_text'?'助手':d.type==='user_message'?'我':d.type==='tool_result'?'工具结果':d.type||'event')+'] '+t);}catch{}};
  es.onerror=()=>st.textContent='连接断开';};
 document.getElementById('send').onclick=async()=>{const message=msg.value.trim();if(!message)return;
  try{const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:sid.value,message})});const j=await r.json();
