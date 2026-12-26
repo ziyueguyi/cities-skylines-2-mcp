@@ -251,8 +251,8 @@ namespace CS2MCP
             rt.SetParent(canvas.transform, false);
             rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(1f, 0f);
-            float px = PlayerPrefs.GetFloat("cs2mcp.panelX", -150f);
-            float py = PlayerPrefs.GetFloat("cs2mcp.panelY", 165f);
+            float px = PlayerPrefs.GetFloat("cs2mcp.panelX", -60f);
+            float py = PlayerPrefs.GetFloat("cs2mcp.panelY", 108f);
             rt.anchoredPosition = new Vector2(px, py);
             rt.sizeDelta = new Vector2(430f, 440f);
             var pimg = go.GetComponent<Image>();
