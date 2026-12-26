@@ -210,7 +210,7 @@ namespace CS2MCP
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(28f, -110f);
-            rt.sizeDelta = new Vector2(430f, 430f);
+            rt.sizeDelta = new Vector2(430f, 410f);
             var pimg = go.GetComponent<Image>();
             pimg.sprite = m_Rounded;
             pimg.type = Image.Type.Sliced;
@@ -254,7 +254,7 @@ namespace CS2MCP
             title.gameObject.AddComponent<DragMove>().target = rt;
 
             // Message log
-            var log = Region(go.transform, "Log", 38f, 304f, 10f, 10f);
+            var log = Region(go.transform, "Log", 38f, 292f, 10f, 10f);
             var logImg = log.gameObject.AddComponent<Image>();
             logImg.sprite = m_Rounded;
             logImg.type = Image.Type.Sliced;
@@ -291,8 +291,38 @@ namespace CS2MCP
             lrt.offsetMin = new Vector2(0f, -30f);
             lrt.offsetMax = new Vector2(0f, 0f);
 
+            // Quick command chips (one tap sends a common instruction to the agent)
+            var chips = Region(go.transform, "Chips", 298f, 322f, 10f, 10f);
+            string[][] chipDefs =
+            {
+                new[] { "📊 概况", "查询城市概况、资金和当前告警" },
+                new[] { "🚧 修告警", "检查并修复城市告警" },
+                new[] { "⏸ 暂停", "暂停模拟" },
+                new[] { "▶ 继续", "恢复模拟运行" },
+                new[] { "📷 截图", "截一张当前城市画面给我" },
+                new[] { "🗺 规划", "给出全图529格的布局规划建议" },
+            };
+            for (int i = 0; i < chipDefs.Length; i++)
+            {
+                var chip = MakeButton(chips, chipDefs[i][0]);
+                var crt = chip.GetComponent<RectTransform>();
+                float x0 = i * (1f / chipDefs.Length), x1 = (i + 1) * (1f / chipDefs.Length);
+                crt.anchorMin = new Vector2(x0, 0f);
+                crt.anchorMax = new Vector2(x1, 1f);
+                crt.offsetMin = new Vector2(i == 0 ? 1f : -1f, 0f);
+                crt.offsetMax = new Vector2(i == chipDefs.Length - 1 ? -1f : 1f, 0f);
+                var captured = chipDefs[i][1];
+                chip.onClick.AddListener(() =>
+                {
+                    var pnl = Bridge?.Chat;
+                    if (pnl == null) return;
+                    pnl.Draft = captured;
+                    SendFromPanel();
+                });
+            }
+
             // Draft input with vertical send/stop buttons on its right
-            var draft = Region(go.transform, "Draft", 310f, 358f, 10f, 72f);
+            var draft = Region(go.transform, "Draft", 328f, 376f, 10f, 72f);
             var dimg = draft.gameObject.AddComponent<Image>();
             dimg.sprite = m_Rounded;
             dimg.type = Image.Type.Sliced;
@@ -327,14 +357,14 @@ namespace CS2MCP
             m_Draft.onSubmit.AddListener(_ => SendFromPanel());
 
             m_Send = MakeButton(go.transform, "发送");
-            var sendRt = AnchorTopRight(go.transform, "SendRect", 310f, 22f, 10f, 56f);
+            var sendRt = AnchorTopRight(go.transform, "SendRect", 328f, 22f, 10f, 56f);
             m_Send.transform.SetParent(sendRt, false);
             Stretch(m_Send.GetComponent<RectTransform>(), 0, 0);
             m_Send.GetComponent<Image>().color = new Color(0.24f, 0.42f, 0.70f, 0.85f);
             m_Send.onClick.AddListener(SendFromPanel);
 
             m_Stop = MakeButton(go.transform, "停止");
-            var stopRt = AnchorTopRight(go.transform, "StopRect", 334f, 22f, 10f, 56f);
+            var stopRt = AnchorTopRight(go.transform, "StopRect", 352f, 22f, 10f, 56f);
             m_Stop.transform.SetParent(stopRt, false);
             Stretch(m_Stop.GetComponent<RectTransform>(), 0, 0);
             m_Stop.GetComponent<Image>().color = new Color(0.45f, 0.22f, 0.22f, 0.85f);

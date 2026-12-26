@@ -230,7 +230,20 @@ input{background:#232c3f;color:#dfe6f2;border:1px solid #35405c;border-radius:6p
 <header><h1>CS2 MCP 助手（浏览器聊天 · 支持中文输入）</h1></header>
 <div id="bar">会话 ID <input id="sid" size="24"><button id="conn">连接</button><span id="st">未连接</span></div>
 <div id="log"></div>
-<div id="in"><textarea id="msg" placeholder="输入中文消息，Enter 发送，Shift+Enter 换行"></textarea><button id="send">发送</button></div>
+<div id="chips" style="padding:8px 16px 0;display:flex;gap:6px;flex-wrap:wrap">
+<button class="chip" data-m="查询城市概况、资金和当前告警">📊 概况</button>
+<button class="chip" data-m="检查并修复城市告警">🚧 修告警</button>
+<button class="chip" data-m="暂停模拟">⏸️ 暂停</button>
+<button class="chip" data-m="恢复模拟运行">▶️ 继续</button>
+<button class="chip" data-m="截一张当前城市画面给我">📷 截图</button>
+<button class="chip" data-m="给出全图529格的布局规划建议">🗺️ 规划建议</button>
+</div>
+<div id="in"><textarea id="msg" placeholder="输入中文消息，或点上方快捷指令；Enter 发送"></textarea><button id="send">发送</button></div>
+<style>.chip{background:#2a3550;color:#cfd8ea;border:1px solid #3a4670;border-radius:14px;padding:4px 12px;font-size:12px;cursor:pointer;font-family:inherit}
+.chip:hover{background:#3a4670}</style>
+<script>
+document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{msg.value=b.dataset.m;document.getElementById('send').onclick();});
+</script>
 <script>
 const log=document.getElementById('log'),sid=document.getElementById('sid'),st=document.getElementById('st'),msg=document.getElementById('msg');
 let es=null;
