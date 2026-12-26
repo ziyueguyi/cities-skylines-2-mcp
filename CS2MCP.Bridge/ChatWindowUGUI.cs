@@ -265,12 +265,13 @@ namespace CS2MCP
             m_Scroll.movementType = ScrollRect.MovementType.Clamped;
             m_Scroll.scrollSensitivity = 24f;
 
-            var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(Mask));
+            // RectMask2D instead of Mask: the stencil-based Mask drops every child
+            // when the game's render pipeline has no stencil buffer, which blanked
+            // the whole log area.
+            var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
             var vp = viewport.GetComponent<RectTransform>();
             vp.SetParent(log, false);
             Stretch(vp, 2, 2);
-            viewport.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
-            viewport.GetComponent<Mask>().showMaskGraphic = false;
             m_Scroll.viewport = vp;
 
             var content = new GameObject("Content", typeof(RectTransform));
