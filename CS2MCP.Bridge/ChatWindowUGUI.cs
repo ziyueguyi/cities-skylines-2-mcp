@@ -20,6 +20,7 @@ namespace CS2MCP
         private GameObject m_Root;
         private Text m_Status, m_Log, m_ShotCaption;
         private RawImage m_Shot;
+        private RectTransform m_LogRt, m_ShotRt, m_ChipsRt, m_DraftRt, m_SendRt, m_StopRt;
         private Text m_ProviderLabel;
         private InputField m_Draft;
         private Button m_Send, m_Stop;
@@ -99,6 +100,7 @@ namespace CS2MCP
                 m_Shot.texture = shot;
                 m_Shot.color = Color.white;
                 m_ShotCaption.text = "📷 " + (BridgeSystem.LastScreenshotPath ?? "");
+                Relayout();
             }
             if (m_ProviderLabel.text != panel.Provider)
                 m_ProviderLabel.text = panel.Provider;
@@ -114,6 +116,36 @@ namespace CS2MCP
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (focused && kb != null && kb.enterKey.wasPressedThisFrame && !kb.shiftKey.isPressed)
                 SendFromPanel();
+        }
+
+        /// <summary>Reflow the hand-anchored regions: the log takes what the text
+        /// needs (clamped), the shot area collapses when empty, and the panel
+        /// height follows so no dead space is left below the content.</summary>
+        private void Relayout()
+        {
+            if (m_Log == null || m_Root == null) return;
+            Canvas.ForceUpdateCanvases();
+            float logH = Mathf.Clamp(m_Log.preferredHeight + 8f, 46f, 300f);
+            bool hasShot = m_LastShot != null;
+            float y = 38f;
+            SetRegion(m_LogRt, y, logH); y += logH + 6f;
+            m_ShotRt.gameObject.SetActive(hasShot);
+            if (hasShot)
+            {
+                SetRegion(m_ShotRt, y, 94f); y += 94f + 6f;
+            }
+            SetRegion(m_ChipsRt, y, 24f); y += 30f;
+            SetRegion(m_DraftRt, y, 48f);
+            m_SendRt.anchoredPosition = new Vector2(-10f, -y);
+            m_StopRt.anchoredPosition = new Vector2(-10f, -(y + 24f));
+            y += 58f;
+            ((RectTransform)m_Root.transform).sizeDelta = new Vector2(430f, y);
+        }
+
+        private static void SetRegion(RectTransform rt, float top, float height)
+        {
+            rt.offsetMin = new Vector2(rt.offsetMin.x, -(top + height));
+            rt.offsetMax = new Vector2(rt.offsetMax.x, -top);
         }
 
         private void RefreshLog(ChatPanel panel)
@@ -134,6 +166,7 @@ namespace CS2MCP
             trt.offsetMax = new Vector2(0f, 0f);
             Canvas.ForceUpdateCanvases();
             m_Scroll.verticalNormalizedPosition = 0f;
+            Relayout();
         }
 
         private void SendFromPanel()
@@ -269,6 +302,7 @@ namespace CS2MCP
 
             // Message log
             var log = Region(go.transform, "Log", 38f, 230f, 10f, 10f);
+            m_LogRt = log;
             var logImg = log.gameObject.AddComponent<Image>();
             logImg.sprite = m_Rounded;
             logImg.type = Image.Type.Sliced;
@@ -308,6 +342,7 @@ namespace CS2MCP
 
             // Screenshot mirror: the latest capture shows here with its file path.
             var shot = Region(go.transform, "Shot", 236f, 330f, 10f, 10f);
+            m_ShotRt = shot;
             m_Shot = shot.gameObject.AddComponent<RawImage>();
             m_Shot.color = new Color(1f, 1f, 1f, 0f);
             m_ShotCaption = MakeText(shot, "ShotPath", 10, TextAnchor.LowerLeft);
@@ -320,6 +355,7 @@ namespace CS2MCP
 
             // Quick command chips (one tap sends a common instruction to the agent)
             var chips = Region(go.transform, "Chips", 336f, 360f, 10f, 10f);
+            m_ChipsRt = chips;
             string[][] chipDefs =
             {
                 new[] { "📊 概况", "查询城市概况、资金和当前告警" },
@@ -350,6 +386,7 @@ namespace CS2MCP
 
             // Draft input with vertical send/stop buttons on its right
             var draft = Region(go.transform, "Draft", 366f, 414f, 10f, 72f);
+            m_DraftRt = draft;
             var dimg = draft.gameObject.AddComponent<Image>();
             dimg.sprite = m_Rounded;
             dimg.type = Image.Type.Sliced;
@@ -385,6 +422,7 @@ namespace CS2MCP
 
             m_Send = MakeButton(go.transform, "发送");
             var sendRt = AnchorTopRight(go.transform, "SendRect", 366f, 22f, 10f, 56f);
+            m_SendRt = sendRt;
             m_Send.transform.SetParent(sendRt, false);
             Stretch(m_Send.GetComponent<RectTransform>(), 0, 0);
             m_Send.GetComponent<Image>().color = new Color(0.24f, 0.42f, 0.70f, 0.85f);
@@ -392,6 +430,7 @@ namespace CS2MCP
 
             m_Stop = MakeButton(go.transform, "停止");
             var stopRt = AnchorTopRight(go.transform, "StopRect", 390f, 22f, 10f, 56f);
+            m_StopRt = stopRt;
             m_Stop.transform.SetParent(stopRt, false);
             Stretch(m_Stop.GetComponent<RectTransform>(), 0, 0);
             m_Stop.GetComponent<Image>().color = new Color(0.45f, 0.22f, 0.22f, 0.85f);
