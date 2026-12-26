@@ -251,7 +251,9 @@ namespace CS2MCP
             rt.SetParent(canvas.transform, false);
             rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(1f, 0f);
-            rt.anchoredPosition = new Vector2(-120f, 160f);
+            float px = PlayerPrefs.GetFloat("cs2mcp.panelX", -150f);
+            float py = PlayerPrefs.GetFloat("cs2mcp.panelY", 165f);
+            rt.anchoredPosition = new Vector2(px, py);
             rt.sizeDelta = new Vector2(430f, 440f);
             var pimg = go.GetComponent<Image>();
             pimg.sprite = m_Rounded;
@@ -473,9 +475,17 @@ namespace CS2MCP
         }
 
         /// <summary>Drag the panel by its title bar.</summary>
-        private sealed class DragMove : MonoBehaviour, UnityEngine.EventSystems.IDragHandler
+        private sealed class DragMove : MonoBehaviour,
+            UnityEngine.EventSystems.IDragHandler, UnityEngine.EventSystems.IPointerUpHandler
         {
             public RectTransform target;
+            public void OnPointerUp(UnityEngine.EventSystems.PointerEventData eventData)
+            {
+                if (target == null) return;
+                PlayerPrefs.SetFloat("cs2mcp.panelX", target.anchoredPosition.x);
+                PlayerPrefs.SetFloat("cs2mcp.panelY", target.anchoredPosition.y);
+                PlayerPrefs.Save();
+            }
             public void OnDrag(UnityEngine.EventSystems.PointerEventData eventData)
             {
                 if (target == null) return;
