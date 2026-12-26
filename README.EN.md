@@ -98,6 +98,38 @@ Start the game, load a save, then ask Claude: "How are my city's finances?", "Zo
 
 See the [Agent Bridge guide](agent-bridge/README.md) for Codex and WorkBuddy setup, read-only mode, approvals, backups, selection limits and logs. WorkBuddy requires an external adapter. `cs2_plan_roads` previews grids, roundabouts, ramps, spirals and diamond interchanges. See [handoff notes](AGENT_HANDOFF.md) for pending game checks.
 
+## In-game chat panel and the automated service stack
+
+The mod ships a runtime-built uGUI chat panel (no game assets needed) that acts as
+the in-game terminal for the AI mayor:
+
+- **Enable**: a `chatui.flag` file in the mod folder (created automatically by the
+  build). Toggle the round **M** button on the right edge; the panel is draggable,
+  remembers its position (PlayerPrefs) and docks bottom-right by default, clear of
+  the bottom bar and the right icon column.
+- **Chinese input**: focusing the field sets the official
+  `InputManager.hasInputFieldFocus` flag, which masks the game hotkeys and enables
+  the IME candidate window. Enter sends (Shift+Enter for a newline).
+- **Message feed**: rows are color-coded by kind (command / reply / tool result /
+  error) and **screenshots are embedded inline** with their saved file path.
+- **Quick commands**: overview / fix warnings / pause / resume / screenshot /
+  planning proposal, one tap each.
+- **Two-way sync**: replies and MCP tool calls of the external agent
+  (WorkBuddy/Codex) mirror into the panel live; messages typed in the panel are
+  handed to the external agent through a log sentinel; the title bar shows the
+  agent type and the game-bridge state.
+
+The service stack (`_panel_stack.mjs`, one process) = agent-bridge (port 8650,
+auto-restart) + MCP tool mirror + transcript mirror + panel inbox, guarded by a
+single-instance lock. Three launch paths coexist safely: **launching the game**
+(the mod spawns it), **connecting MCP** (the server spawns it when port 8650 is
+dark), and the manual `start-chat-stack.cmd`. A browser chat lives at
+`http://127.0.0.1:8650/ui`.
+
+Screenshots accept a custom region: `cs2_screenshot` gained `x/y/w/h` parameters
+(screen pixels, origin bottom-left); every capture is saved under the game data
+folder's `CS2MCP/screenshots/`.
+
 ## Tool Reference
 
 **State & view**

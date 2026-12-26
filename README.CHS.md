@@ -98,6 +98,20 @@ claude mcp add cs2 -- node <仓库路径>\mcp-server\dist\index.js
 
 [Agent Bridge 配置与排查](agent-bridge/README.md)包含 Codex、WorkBuddy、只读模式、审批、备份、选区和日志说明。WorkBuddy 需要外部适配器。`cs2_plan_roads` 可离线预览网格、环岛、匝道、螺旋路和菱形立交。实机验证事项见[交接清单](AGENT_HANDOFF.md)。
 
+## 游戏内聊天面板与自动化服务栈
+
+Mod 自带一个运行时构建的 uGUI 聊天面板（无需任何游戏资产），作为 AI 市长的游戏内终端：
+
+- **开启方式**：Mod 目录下的 `chatui.flag` 文件存在即启用（构建已自动创建），游戏内点击右侧圆形 **M** 按钮开关；面板可拖动，位置自动记忆（PlayerPrefs），默认停靠在右下角、避开底部工具栏与右侧图标列
+- **中文输入**：聚焦输入框时设置官方 `InputManager.hasInputFieldFocus` 标志，游戏快捷键（数字调速等）自动屏蔽，IME 正常出候选框；Enter 发送（Shift+Enter 换行）
+- **消息流**：文本消息按类型着色（指令/回复/工具结果/错误），**截图作为图片行直接嵌入消息流**并附保存路径
+- **快捷指令**：概况 / 修告警 / 暂停 / 继续 / 截图 / 规划建议 一键发送
+- **双向同步**：外部 agent（WorkBuddy/Codex）的回复与 MCP 工具调用实时镜像到面板；面板发出的消息经消息哨兵交由外部 agent 接管；标题栏实时显示 agent 类型与游戏桥接状态
+
+自动化服务栈（`_panel_stack.mjs`，单进程）= agent-bridge（8650，挂掉自动重启）+ MCP 工具镜像 + 对话镜像 + 面板消息收件箱，带单实例锁。三条启动路径互不冲突：**启动游戏**（Mod 自动拉起）、**连接 MCP**（server 检测 8650 不通自动拉起）、手动 `start-chat-stack.cmd`。浏览器聊天页在 `http://127.0.0.1:8650/ui`（中文输入、快捷指令、实时事件）。
+
+截图支持自定义区域：`cs2_screenshot` 增加 `x/y/w/h` 参数（屏幕像素，原点左下角），截图自动存档于游戏数据目录的 `CS2MCP/screenshots/`。
+
 ## 工具总览
 
 **状态与画面**
@@ -107,7 +121,7 @@ claude mcp add cs2 -- node <仓库路径>\mcp-server\dist\index.js
 | `cs2_ping` | 桥存活、Mod 版本、游戏模式（读档中也能响应） |
 | `cs2_game_state` | 模式、城市名、暂停/速度、游戏内日期时间 |
 | `cs2_city_overview` | 人口、幸福度、健康度、资金、XP、日期 |
-| `cs2_screenshot` | 当前画面 PNG（帧末采集，默认缩至 1280 宽） |
+| `cs2_screenshot` | 当前画面 PNG（帧末采集，默认缩至 1280 宽）；支持 `x/y/w/h` 自定义区域，自动存盘并镜像到游戏内面板 |
 | `cs2_get_camera` / `cs2_set_camera` | 相机读写（观察点/角度/距离），配合截图 = AI 自主取景 |
 
 **城市数据**
