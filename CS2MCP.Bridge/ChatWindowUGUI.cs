@@ -100,7 +100,6 @@ namespace CS2MCP
                 m_Shot.texture = shot;
                 m_Shot.color = Color.white;
                 m_ShotCaption.text = "📷 " + (BridgeSystem.LastScreenshotPath ?? "");
-                Relayout();
             }
             if (m_ProviderLabel.text != panel.Provider)
                 m_ProviderLabel.text = panel.Provider;
@@ -116,36 +115,6 @@ namespace CS2MCP
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (focused && kb != null && kb.enterKey.wasPressedThisFrame && !kb.shiftKey.isPressed)
                 SendFromPanel();
-        }
-
-        /// <summary>Reflow the hand-anchored regions: the log takes what the text
-        /// needs (clamped), the shot area collapses when empty, and the panel
-        /// height follows so no dead space is left below the content.</summary>
-        private void Relayout()
-        {
-            if (m_Log == null || m_Root == null) return;
-            Canvas.ForceUpdateCanvases();
-            float logH = Mathf.Clamp(m_Log.preferredHeight + 8f, 46f, 300f);
-            bool hasShot = m_LastShot != null;
-            float y = 38f;
-            SetRegion(m_LogRt, y, logH); y += logH + 6f;
-            m_ShotRt.gameObject.SetActive(hasShot);
-            if (hasShot)
-            {
-                SetRegion(m_ShotRt, y, 94f); y += 94f + 6f;
-            }
-            SetRegion(m_ChipsRt, y, 24f); y += 30f;
-            SetRegion(m_DraftRt, y, 48f);
-            m_SendRt.anchoredPosition = new Vector2(-10f, -y);
-            m_StopRt.anchoredPosition = new Vector2(-10f, -(y + 24f));
-            y += 58f;
-            ((RectTransform)m_Root.transform).sizeDelta = new Vector2(430f, y);
-        }
-
-        private static void SetRegion(RectTransform rt, float top, float height)
-        {
-            rt.offsetMin = new Vector2(rt.offsetMin.x, -(top + height));
-            rt.offsetMax = new Vector2(rt.offsetMax.x, -top);
         }
 
         private void RefreshLog(ChatPanel panel)
@@ -166,7 +135,6 @@ namespace CS2MCP
             trt.offsetMax = new Vector2(0f, 0f);
             Canvas.ForceUpdateCanvases();
             m_Scroll.verticalNormalizedPosition = 0f;
-            Relayout();
         }
 
         private void SendFromPanel()
