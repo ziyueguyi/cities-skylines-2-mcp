@@ -11,7 +11,10 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { appendFile, mkdir, rename, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawn as spawnChild } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { waitForSimulation } from "./simulation-wait.js";
@@ -23,6 +26,30 @@ if (!/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(BRIDGE_URL))
 const BRIDGE_TOKEN = process.env.CS2MCP_TOKEN?.trim() ?? "";
 const TOOL_LOG_DIR = process.env.CS2_TOOL_LOG_DIR ?? join(process.cwd(), "logs");
 const OPERATION_ID = process.env.CS2_OPERATION_ID ?? "standalone";
+
+// Auto-start the panel stack (agent-bridge + mirrors, one process) when the
+// MCP server connects, so the in-game/web chat panel works without a manual
+// launcher. Override the script location with CS2_PANEL_STACK.
+const PANEL_STACK = process.env.CS2_PANEL_STACK
+  ?? join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "_panel_stack.mjs");
+
+async function ensurePanelStack(): Promise<void> {
+  try {
+    const res = await fetch("http://127.0.0.1:8650/health", { signal: AbortSignal.timeout(1500) });
+    if (res.ok) return; // already running
+  } catch { /* not running -> start it */ }
+  if (!existsSync(PANEL_STACK)) return;
+  try {
+    const child = spawnChild(process.execPath, [PANEL_STACK], {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+      env: { ...process.env, CS2_ANNOUNCE_SESSION: process.env.CS2_ANNOUNCE_SESSION ?? "图克斯伯里" },
+    });
+    child.unref();
+  } catch { /* the panel is optional; never block tool calls on it */ }
+}
+void ensurePanelStack();
 await mkdir(TOOL_LOG_DIR, { recursive: true });
 
 const callContext = new AsyncLocalStorage<{callId: string; tool: string}>();
