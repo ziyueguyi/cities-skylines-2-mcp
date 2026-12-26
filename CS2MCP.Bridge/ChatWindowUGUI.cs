@@ -198,8 +198,8 @@ namespace CS2MCP
             // round buttons, clear of the bottom bar).
             rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(1f, 0f);
-            rt.anchoredPosition = new Vector2(-70f, 210f);
-            rt.sizeDelta = new Vector2(56f, 56f);
+            rt.anchoredPosition = new Vector2(-16f, 370f);
+            rt.sizeDelta = new Vector2(44f, 44f);
             var img = go.GetComponent<Image>();
             img.sprite = m_Circle;
             img.color = new Color(0.10f, 0.13f, 0.21f, 0.88f);
@@ -220,9 +220,9 @@ namespace CS2MCP
             var go = new GameObject("Panel", typeof(RectTransform), typeof(Image));
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(canvas.transform, false);
-            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-            rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(28f, -110f);
+            rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-120f, 160f);
             rt.sizeDelta = new Vector2(430f, 440f);
             var pimg = go.GetComponent<Image>();
             pimg.sprite = m_Rounded;
@@ -465,8 +465,10 @@ namespace CS2MCP
                 var pos = target.anchoredPosition + eventData.delta;
                 // Keep the panel clear of the bottom bar, the right icon column
                 // and the screen edges.
-                pos.x = Mathf.Clamp(pos.x, 0f, Screen.width - target.rect.width - 130f);
-                pos.y = Mathf.Clamp(pos.y, 40f, Screen.height - target.rect.height - 150f);
+                // Bottom-right anchored: x is the negative right offset,
+                // y the height above the bottom bar.
+                pos.x = Mathf.Clamp(pos.x, -(Screen.width - target.rect.width - 40f), -130f);
+                pos.y = Mathf.Clamp(pos.y, 150f, Screen.height - target.rect.height - 40f);
                 target.anchoredPosition = pos;
             }
         }
